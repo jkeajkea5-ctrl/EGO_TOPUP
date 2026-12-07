@@ -1,0 +1,1775 @@
+:root {
+  color-scheme: dark;
+  font-family: "Inter", "Kantumruy Pro", system-ui, -apple-system, sans-serif;
+
+  /* Cinematic Topup Color System */
+  --color-global-bg: #07090f;
+  --color-global-text: #f8fafc;
+  --color-muted-text: #94a3b8;
+
+  --color-panel: #101420;
+  --color-panel-soft: #161b2c;
+  --color-border: rgba(245, 196, 81, 0.22);
+  --color-border-strong: rgba(245, 196, 81, 0.55);
+  --color-border-subtle: rgba(148, 163, 184, 0.16);
+
+  --color-cinema-gold: #f5c451;
+  --color-cinema-amber: #e89b2d;
+  --color-cinema-crimson: #e11d48;
+  --color-cinema-cyan: #38bdf8;
+  --color-cinema-emerald: #22c55e;
+  --color-danger: #f43f5e;
+
+  --color-header-bg: rgba(9, 12, 20, 0.88);
+  --color-detail-accent: #f5c451;
+  --color-detail-accent-strong: rgba(245, 196, 81, 0.4);
+  --color-detail-soft: rgba(20, 25, 40, 0.92);
+  --color-detail-border: rgba(245, 196, 81, 0.24);
+
+  --color-package-bg: rgba(18, 23, 37, 0.96);
+  --color-package-text: #f8fafc;
+  --color-package-selected-bg: rgba(245, 196, 81, 0.14);
+  --color-package-selected-border: #f5c451;
+
+  --shadow-soft: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-width: 320px;
+  overflow-x: hidden;
+  background-color: var(--color-global-bg);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% -10%, rgba(245, 196, 81, 0.11), transparent 60%),
+    radial-gradient(ellipse 70% 45% at 88% 5%, rgba(225, 29, 72, 0.12), transparent 55%);
+  background-attachment: fixed;
+  color: var(--color-global-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* ==================== VIGO HEADER (CLONED LAYOUT) ==================== */
+.vigoHeader {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-detail-accent-strong);
+  background: var(--color-header-bg);
+  box-shadow: 0 5px 22px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.vigoHeaderInner {
+  width: min(1500px, 100%);
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vigoBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vigoBrandLogoMotion {
+  position: relative;
+  overflow: visible;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  animation: egoLogoFloat 3.4s ease-in-out infinite;
+  transition: transform 0.25s ease, filter 0.25s ease;
+  filter: drop-shadow(0 4px 12px rgba(245, 196, 81, 0.35));
+}
+
+.vigoBrandLogoMotion img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.vigoBrand:hover .vigoBrandLogoMotion {
+  transform: scale(1.08) rotate(-4deg);
+  filter: drop-shadow(0 6px 20px rgba(245, 196, 81, 0.65));
+}
+
+.vigoBrandWords {
+  display: flex;
+  flex-direction: column;
+  line-height: 0.92;
+  font-family: "Fredoka", "Inter", sans-serif;
+}
+
+.vigoBrandGenzy {
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #ffffff 0%, #fde68a 50%, #ffffff 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: egoTextShimmer 4.5s linear infinite;
+}
+
+.vigoBrandTopup {
+  font-size: 1.04rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: linear-gradient(90deg, #f5c451 0%, #fb7185 50%, #f5c451 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: egoTextShimmer 3.6s linear infinite reverse;
+}
+
+@keyframes egoLogoFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 4px 12px rgba(245, 196, 81, 0.35));
+  }
+  50% {
+    transform: translateY(-2.5px) scale(1.05);
+    filter: drop-shadow(0 8px 20px rgba(245, 196, 81, 0.6));
+  }
+}
+
+@keyframes egoLogoShine {
+  0%, 55% {
+    transform: translateX(-110%);
+  }
+  80%, 100% {
+    transform: translateX(110%);
+  }
+}
+
+@keyframes egoTextShimmer {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.vigoHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vigoSearchTrigger,
+.vigoTelegramButton,
+.vigoMenuButton {
+  min-height: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-global-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.vigoSearchTrigger {
+  width: 240px;
+  padding: 0 14px;
+  justify-content: flex-start;
+  color: var(--color-muted-text);
+}
+
+.vigoSearchTrigger span {
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  border-right: 2px solid var(--color-cinema-gold);
+  white-space: nowrap;
+  animation: egoSearchTyping 4.8s steps(15, end) infinite, egoTypingCaret 0.72s step-end infinite;
+}
+
+@keyframes egoSearchTyping {
+  0%, 10% {
+    width: 0;
+  }
+  45%, 80% {
+    width: 15ch;
+  }
+  95%, 100% {
+    width: 0;
+  }
+}
+
+@keyframes egoTypingCaret {
+  0%, 100% {
+    border-color: transparent;
+  }
+  50% {
+    border-color: var(--color-cinema-gold);
+  }
+}
+
+.vigoSearchTrigger:hover,
+.vigoTelegramButton:hover,
+.vigoMenuButton:hover {
+  border-color: var(--color-cinema-gold);
+  background: rgba(245, 196, 81, 0.14);
+}
+
+.vigoTelegramButton {
+  padding: 0 17px;
+  background: linear-gradient(135deg, var(--color-cinema-gold), var(--color-cinema-amber));
+  color: #07090f;
+  border-color: transparent;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(245, 196, 81, 0.3);
+}
+
+.vigoMenuButton {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+
+/* ==================== RIGHT SIDE DOCK MENU (CLONED) ==================== */
+.vigoMenuBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 6, 12, 0.65);
+  backdrop-filter: blur(4px);
+}
+
+.vigoSideMenu {
+  position: fixed;
+  z-index: 91;
+  top: 0;
+  right: 0;
+  width: 96px;
+  height: 100dvh;
+  padding: 20px 0;
+  border-left: 1px solid var(--color-border);
+  background: #0d111c;
+  box-shadow: -18px 0 45px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.vigoSideMenu > button,
+.vigoSideMenu > a {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-global-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  flex-shrink: 0;
+}
+
+.vigoSideMenuLogo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.vigoSideMenuLogo span {
+  font-family: "Fredoka", "Inter", sans-serif;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--color-cinema-gold);
+}
+
+.vigoSideMenuDivider {
+  width: 44px;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.vigoSideMenuTelegram {
+  margin-top: auto;
+  background: linear-gradient(135deg, var(--color-cinema-gold), var(--color-cinema-amber)) !important;
+  color: #07090f !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 20px rgba(245, 196, 81, 0.35);
+}
+
+.vigoSideMenu > button:hover,
+.vigoSideMenu > a:hover,
+.vigoSideMenu > a.active {
+  border-color: var(--color-cinema-gold);
+  color: var(--color-cinema-gold);
+  background: rgba(245, 196, 81, 0.12);
+}
+
+/* ==================== SEARCH MODAL (CLONED) ==================== */
+.vigoModalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(4, 6, 12, 0.78);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.vigoSearchModal {
+  width: min(560px, 100%);
+  background: #101420;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* ==================== HERO CAROUSEL (3:1 ASPECT RATIO) ==================== */
+.vigoStorefront {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 16px 40px;
+  width: min(1280px, 100%);
+  margin: 0 auto;
+}
+
+.vigoHeroSection {
+  width: 100%;
+}
+
+.vigoHeroFrame {
+  position: relative;
+  width: min(1280px, 100%);
+  aspect-ratio: 3 / 1;
+  margin: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0d111c;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  align-items: center;
+  padding: 28px 42px;
+}
+
+.vigoHeroFrame.accent-gold {
+  background:
+    radial-gradient(circle at 84% 25%, rgba(245, 196, 81, 0.3), transparent 46%),
+    radial-gradient(circle at 14% 85%, rgba(225, 29, 72, 0.22), transparent 50%),
+    linear-gradient(120deg, #0b0e18 0%, #171525 60%, #1d1318 100%);
+}
+
+.vigoHeroFrame.accent-crimson {
+  background:
+    radial-gradient(circle at 80% 25%, rgba(225, 29, 72, 0.35), transparent 48%),
+    radial-gradient(circle at 12% 85%, rgba(245, 196, 81, 0.2), transparent 46%),
+    linear-gradient(120deg, #100b14 0%, #1e1022 55%, #121726 100%);
+}
+
+.vigoHeroFrame.accent-cyan {
+  background:
+    radial-gradient(circle at 82% 30%, rgba(56, 189, 248, 0.3), transparent 45%),
+    radial-gradient(circle at 15% 85%, rgba(245, 196, 81, 0.2), transparent 45%),
+    linear-gradient(120deg, #09101d 0%, #0f1b2e 55%, #161425 100%);
+}
+
+.vigoHeroPrevious,
+.vigoHeroNext {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(7, 9, 15, 0.65);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.vigoHeroPrevious {
+  left: 14px;
+}
+
+.vigoHeroNext {
+  right: 14px;
+}
+
+.vigoHeroDots {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 7px;
+  z-index: 3;
+}
+
+.vigoHeroDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+.vigoHeroDot.active {
+  width: 24px;
+  background: var(--color-cinema-gold);
+}
+
+/* ==================== MARQUEE TICKER PILL (NEW CINEMATIC STYLE) ==================== */
+.vigoTicker {
+  width: 100%;
+}
+
+.vigoTickerTrack {
+  position: relative;
+  min-height: 48px;
+  border: 1px solid rgba(245, 196, 81, 0.48);
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(12, 16, 28, 0.96) 0%, rgba(36, 16, 30, 0.95) 50%, rgba(12, 16, 28, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(245, 196, 81, 0.18),
+    0 12px 28px rgba(0, 0, 0, 0.55),
+    0 0 28px rgba(245, 196, 81, 0.18);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 20px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
+}
+
+.vigoTickerTrack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(245, 196, 81, 0.14) 50%, transparent 65%);
+  animation: egoTickerSweep 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes egoTickerSweep {
+  0%, 40% {
+    transform: translateX(-100%);
+  }
+  85%, 100% {
+    transform: translateX(100%);
+  }
+}
+
+.vigoTickerContent {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  white-space: nowrap;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  animation: cinemaTickerScroll 24s linear infinite;
+}
+
+@keyframes cinemaTickerScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.tickerGold {
+  color: var(--color-cinema-gold);
+}
+.tickerCrimson {
+  color: #fb7185;
+}
+.tickerCyan {
+  color: var(--color-cinema-cyan);
+}
+
+/* ==================== 7-COLUMN GAME GRID (CLONED) ==================== */
+.vigoGamesSection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vigoGameGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.vigoGameItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+  transition: transform 0.2s ease;
+}
+
+.vigoGameItem:hover {
+  transform: translateY(-4px);
+}
+
+.vigoGameCover {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(245, 196, 81, 0.22);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.24s ease, box-shadow 0.24s ease, transform 0.24s ease;
+}
+
+.vigoGameCover img {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.vigoGameItem:hover .vigoGameCover {
+  border-color: var(--color-cinema-gold);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.65), 0 0 26px rgba(245, 196, 81, 0.32);
+}
+
+.vigoGameItem:hover .vigoGameCover img {
+  transform: scale(1.06);
+}
+
+.vigoGameTitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-global-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1120px) {
+  .vigoGameGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .vigoGameGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .vigoHeroFrame {
+    aspect-ratio: 16 / 9;
+    padding: 16px;
+  }
+  .vigoHeroPrevious,
+  .vigoHeroNext {
+    width: 30px;
+    height: 30px;
+  }
+  .vigoGameGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .vigoGameTitle {
+    font-size: 0.74rem;
+  }
+  .vigoSideMenu {
+    width: 78px;
+  }
+}
+
+@media (max-width: 720px) {
+  .vigoHeaderInner {
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .vigoHeaderActions {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .vigoSearchTrigger {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 36px;
+    max-width: 190px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .hide-xs,
+  .vigoSearchTrigger span.hide-xs {
+    display: none !important;
+    animation: none !important;
+  }
+  .vigoBrandLogoMotion {
+    width: 48px;
+    height: 48px;
+  }
+  .vigoBrandGenzy {
+    font-size: 1.14rem;
+  }
+  .vigoBrandTopup {
+    font-size: 0.9rem;
+  }
+  .vigoSearchTrigger {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .vigoTelegramButton {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .vigoMenuButton {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+}
+
+/* ==================== GAME DETAIL 2-COLUMN CHECKOUT (CLONED) ==================== */
+.gameDetailPage {
+  width: min(1240px, 100%);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 18px 16px 64px;
+  overflow-x: hidden;
+}
+
+.btn.detailBackLink {
+  border-radius: 999px;
+  min-height: 42px;
+  padding: 8px 17px;
+  margin-bottom: 12px;
+}
+
+.detailHero {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.detailHeroBanner {
+  height: clamp(200px, 27vw, 340px);
+  overflow: hidden;
+  border: 1px solid var(--color-detail-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.detailHeroCard {
+  border: 1px solid var(--color-detail-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.detailGameThumbnail {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  overflow: hidden;
+}
+
+.detailGameTitle {
+  min-width: 0;
+}
+
+.detailGameTitle h1 {
+  margin: 0;
+  font-size: clamp(1.12rem, 4.5vw, 1.4rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.detailGameTitle p {
+  margin: 4px 0 0;
+  color: var(--color-muted-text);
+  font-size: .8rem;
+}
+.checkoutPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(310px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.checkoutPanel > * {
+  min-width: 0;
+}
+
+.checkoutMainColumn {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  width: 100%;
+}
+
+.checkoutStep,
+.detailBox {
+  border: 1px solid var(--color-detail-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.stepBar {
+  background: linear-gradient(95deg, #f5c451 0%, #e89b2d 60%, #e11d48 135%);
+  color: #07090f;
+  padding: 13px 20px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.stepBar .stepNumBadge {
+  background: #07090f;
+  color: var(--color-cinema-gold);
+  border-radius: 999px;
+  width: 28px;
+  height: 28px;
+  font-weight: 900;
+  font-size: 0.88rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.stepBar h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.stepBody {
+  padding: 18px 20px 20px;
+}
+
+.abaBadgeBox {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: 1fr 14px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.abaBadgeTop {
+  background: #005b7f;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.72rem;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.04em;
+}
+
+.abaBadgeBottom {
+  background: #e11d48;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.52rem;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.06em;
+}
+
+.packagePicker {
+  background: var(--color-panel);
+  border-color: var(--color-detail-border);
+  color: var(--color-global-text);
+}
+
+.packagePicker .packageStepHeader {
+  padding: 12px 16px;
+}
+
+.packageStepHeader h2 {
+  font-family: "Kantumruy Pro", "Khmer UI", sans-serif;
+  font-size: clamp(0.95rem, 4.5vw, 1.22rem);
+  line-height: 1.35;
+}
+
+.packagePicker .stepNumBadge {
+  width: 34px;
+  height: 34px;
+}
+
+.packageStepCount {
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--color-global-bg);
+  color: var(--color-cinema-gold);
+  font-family: "Kantumruy Pro", "Khmer UI", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.packageStepHint {
+  margin: 0 0 12px;
+  color: var(--color-muted-text);
+  font-size: 0.83rem;
+}
+
+.packageCategoryGroups {
+  display: grid;
+  gap: 17px;
+}
+
+.packageCategoryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.packageCategoryHeadLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.packageCategoryCount {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-panel-soft);
+  color: var(--color-muted-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.packageGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.packageCard {
+  position: relative;
+  min-height: 69px;
+  min-width: 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 15px;
+  background: var(--color-package-bg);
+  color: var(--color-package-text);
+  box-shadow: 0 3px 9px rgb(0 0 0 / 17%);
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  text-align: right;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.packageCardDetails {
+  min-width: 0;
+}
+
+.packagePriceText {
+  color: var(--color-cinema-gold);
+  font-size: 0.96rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.packageNameText {
+  margin-top: 2px;
+  color: var(--color-global-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.28;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.packageBonusPill {
+  position: absolute;
+  top: -8px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: #101420;
+  border: 1px solid var(--color-cinema-gold);
+  color: var(--color-cinema-gold);
+  white-space: nowrap;
+}
+
+.packageCard:not(:disabled):hover,
+.packageCard:focus-visible {
+  border-color: var(--color-cinema-gold);
+}
+
+.packageCard.selected {
+  background: var(--color-package-selected-bg);
+  border-color: var(--color-package-selected-border);
+  box-shadow: inset 0 0 0 1px var(--color-package-selected-border), 0 3px 9px rgb(245 196 81 / 12%);
+}
+
+.packageTypeIcon {
+  grid-row: 1 / span 2;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(245, 196, 81, 0.22), rgba(225, 29, 72, 0.22));
+  border: 1px solid rgba(245, 196, 81, 0.3);
+  display: grid;
+  place-items: center;
+  color: var(--color-cinema-gold);
+}
+
+.packageGroupIcon,
+.packageCard .packageCardIcon {
+  grid-row: auto;
+  width: 33px;
+  height: 33px;
+  border-radius: 9px;
+}
+
+.packageCustomIcon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+.packageGroupPass .packageCardIcon[data-pass-tier] {
+  border-radius: 7px;
+  color: #ffdfa0;
+  background: linear-gradient(150deg, #674919, #332612);
+  border-color: #9b742e;
+  transform: rotate(-8deg);
+}
+
+.packageGroupPass .packageCardIcon[data-pass-tier="weekly"] {
+  background: linear-gradient(150deg, #843f54, #492233);
+  border-color: #a36171;
+}
+
+.packageGroupPass .packageCardIcon[data-pass-tier="monthly"] {
+  color: #201308;
+  background: linear-gradient(150deg, #f9d67f, #df8a35);
+  border-color: #f9d67f;
+}
+
+.paymentChoice {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--color-package-bg);
+  color: var(--color-global-text);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  width: 100%;
+}
+
+.paymentChoice.selected {
+  background: var(--color-package-selected-bg);
+  border-color: var(--color-cinema-gold);
+}
+
+.desktopPaymentSummary {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .checkoutPanel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .gameDetailPage {
+    padding-top: 10px;
+  }
+  .detailHeroBanner {
+    height: auto;
+    aspect-ratio: 1.96;
+  }
+  .packageStepHeader,
+  .packageStepBody {
+    padding-inline: 13px;
+  }
+  .packageGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .packageCard {
+    min-height: 63px;
+    padding: 9px 8px;
+    grid-template-columns: 27px minmax(0, 1fr);
+    column-gap: 6px;
+  }
+  .packageCard .packageCardIcon {
+    width: 27px;
+    height: 27px;
+    border-radius: 8px;
+  }
+  .packageBonusPill {
+    font-size: 0.62rem;
+    padding: 2px 7px;
+    left: 10px;
+  }
+  .packagePriceText {
+    font-size: 0.92rem;
+  }
+  .packageNameText {
+    font-size: 0.74rem;
+  }
+}
+
+/* ==================== SHARED CONTROLS & PANELS ==================== */
+.cinema-panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.cinema-panel-glow {
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-soft), 0 0 26px rgba(245, 196, 81, 0.15);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--color-cinema-gold), var(--color-cinema-amber));
+  color: #07090f;
+  box-shadow: 0 8px 22px rgba(245, 196, 81, 0.25);
+}
+
+.btn-gold:hover:not(:disabled) {
+  box-shadow: 0 10px 28px rgba(245, 196, 81, 0.42);
+  transform: translateY(-1px);
+}
+
+.btn-crimson {
+  background: linear-gradient(135deg, var(--color-cinema-crimson), #be123c);
+  color: #ffffff;
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--color-border-subtle);
+  color: var(--color-global-text);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--color-cinema-gold);
+}
+
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(245, 196, 81, 0.14);
+  color: var(--color-cinema-gold);
+  border: 1px solid rgba(245, 196, 81, 0.3);
+}
+
+.category-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.category-tab {
+  white-space: nowrap;
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-muted-text);
+  cursor: pointer;
+}
+
+.category-tab.active {
+  background: linear-gradient(135deg, var(--color-cinema-gold), var(--color-cinema-amber));
+  color: #07090f;
+  border-color: transparent;
+}
+
+.field-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.field-input,
+.search-input {
+  width: 100%;
+  background: rgba(9, 12, 20, 0.9);
+  border: 1px solid var(--color-border-subtle);
+  color: var(--color-global-text);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input {
+  padding-left: 40px;
+}
+
+.field-input:focus,
+.search-input:focus {
+  border-color: var(--color-cinema-gold);
+}
+
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 16px;
+}
+
+.game-card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.game-card-body {
+  padding: 12px 14px;
+}
+
+.game-card-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.game-card-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--color-muted-text);
+  margin-top: 6px;
+}
+
+.game-price-tag {
+  color: var(--color-cinema-gold);
+  font-weight: 800;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(4, 6, 12, 0.82);
+  backdrop-filter: blur(10px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: #101420;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  padding: 26px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* ==================== VIGO FOOTER & FLOATING SUPPORT ==================== */
+.vigoFooter {
+  margin-top: 50px;
+  padding: 24px 20px;
+  border-top: 1px solid var(--color-border);
+  background: linear-gradient(135deg, rgba(16, 20, 32, 0.96), rgba(11, 14, 24, 0.98));
+  color: var(--color-global-text);
+}
+
+.vigoFooterBottom {
+  width: min(1180px, 100%);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--color-muted-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.vigoFooterBottom p {
+  margin: 0;
+}
+
+.vigoFooterPayments {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.vigoFooterPayments img {
+  width: 76px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.vigoFooterBuiltBy,
+.vigoFooterBuiltBy a,
+.vigoFooterBuiltBy strong {
+  color: var(--color-cinema-gold);
+  font-weight: 800;
+}
+
+.vigoFloatingSupport {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  width: 56px;
+  height: 56px;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(16, 20, 32, 0.92);
+  backdrop-filter: blur(10px);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 28px rgba(245, 196, 81, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.vigoFloatingSupport img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.vigoFloatingSupport:hover {
+  transform: scale(1.08);
+}
+
+/* ==================== ALL GAMES MODAL, CATALOG SPOTLIGHT & MOBILE STICKY BAR ==================== */
+.vigoAllGamesModal {
+  position: relative;
+  z-index: 1;
+  width: min(900px, 100%);
+  max-height: 85dvh;
+  overflow: hidden;
+  border: 2px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-panel);
+  box-shadow: 0 22px 65px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+}
+
+.vigoAllGamesModal > header {
+  flex: 0 0 auto;
+  min-height: 64px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vigoAllGamesList {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (max-width: 760px) {
+  .vigoAllGamesList {
+    padding: 14px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* ==================== GLOBAL ADMIN DASHBOARD (CLONED) ==================== */
+.adminShell {
+  min-height: 100vh;
+}
+
+.adminTopbar {
+  position: sticky;
+  top: 0;
+  z-index: 42;
+  background: rgba(11, 14, 24, 0.94);
+  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: blur(14px);
+}
+
+.adminTopbarInner {
+  width: min(1640px, 100%);
+  min-height: 76px;
+  margin: auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.adminBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.adminBrandLogo {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.adminBrand > div {
+  display: grid;
+  padding-right: 16px;
+  border-right: 1px solid var(--color-border-subtle);
+}
+
+.adminBrand strong {
+  font-size: 0.92rem;
+  letter-spacing: 0.1em;
+}
+
+.adminBrand small {
+  font-size: 0.7rem;
+  color: var(--color-cinema-gold);
+}
+
+.adminDesktopTabs {
+  display: flex;
+  align-self: stretch;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+
+.adminDesktopTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.adminDesktopTabs button {
+  position: relative;
+  padding: 0 13px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted-text);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.adminDesktopTabs button.active {
+  color: var(--color-cinema-gold);
+}
+
+.adminDesktopTabs button.active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-cinema-gold);
+}
+
+.adminMobileMenuBtn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-global-text);
+  place-items: center;
+  cursor: pointer;
+}
+
+.adminMain {
+  width: min(1600px, 100%);
+  margin: 0 auto;
+  padding: 20px 20px 56px;
+  display: grid;
+  gap: 18px;
+}
+
+.adminSummaryCards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.adminChartsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.95fr);
+  gap: 14px;
+}
+
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  animation: egoLivePulse 1.8s infinite;
+}
+
+@keyframes egoLivePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+@media (max-width: 960px) {
+  .adminChartsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.adminTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.adminTable th {
+  text-align: left;
+  padding: 10px;
+  color: var(--color-muted-text);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.adminTable td {
+  padding: 11px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@media (max-width: 1080px) {
+  .adminDesktopTabs {
+    display: none;
+  }
+  .adminMobileMenuBtn {
+    display: grid;
+  }
+  .adminSummaryCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .adminSummaryCards {
+    grid-template-columns: 1fr;
+  }
+  .adminBrand > div {
+    border-right: 0;
+    padding-right: 0;
+  }
+}
+
+.marketHeroStage {
+  margin: 8px 0 16px;
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 85% 25%, rgba(245, 196, 81, 0.22), transparent 50%),
+    radial-gradient(circle at 15% 85%, rgba(225, 29, 72, 0.16), transparent 50%),
+    linear-gradient(120deg, #101420, #171c2e);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+.marketSpotlight {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  align-items: center;
+  gap: 22px;
+}
+
+.marketSpotlightImage {
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-border);
+}
+
+.marketGameGrid,
+.depositGameGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.marketGameCard,
+.depositGameCard {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.marketGameCard:hover,
+.depositGameCard:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-cinema-gold);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.5);
+}
+
+.orderToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.detailStickyBar {
+  display: none;
+}
+
+.marketHeroStageGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: center;
+}
+
+.accountFieldsGrid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.accountFieldsGrid.hasZone {
+  grid-template-columns: 1fr 1fr auto;
+}
+
+.formRowTwoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.checkoutAsideSticky {
+  position: sticky;
+  top: 78px;
+}
+
+@media (max-width: 1020px) {
+  .marketGameGrid,
+  .depositGameGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .marketHeroStageGrid {
+    grid-template-columns: 1fr;
+  }
+  .checkoutAsideSticky {
+    position: static;
+  }
+  .detailStickyBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 12px 16px;
+    background: rgba(11, 15, 25, 0.96);
+    border-top: 1px solid var(--color-border);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .gameDetailPage {
+    padding-bottom: 92px;
+  }
+  .vigoFloatingSupport {
+    bottom: 80px;
+    right: 14px;
+    width: 46px;
+    height: 46px;
+  }
+}
+
+@media (max-width: 640px) {
+  .marketSpotlight {
+    grid-template-columns: 1fr;
+  }
+  .marketGameGrid,
+  .depositGameGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .accountFieldsGrid,
+  .accountFieldsGrid.hasZone,
+  .formRowTwoCol {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "ego-topup-monorepo",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm --prefix server-next run dev",
+    "dev:frontend": "npm --prefix frontend run dev -- --host --port 5173",
+    "build": "npm --prefix server-next run build && npm --prefix frontend run build"
+  }
+}

@@ -1,0 +1,107 @@
+﻿:root {
+  --ego-cream: #f8f1e5;
+  --ego-paper: #fffdf9;
+  --ego-field: #fbf8f2;
+  --ego-ink: #1d2231;
+  --ego-muted: #5d6370;
+  --ego-outline: #e5ddcf;
+  --ego-gold-text: #845015;
+  --ego-gold-soft: #faeccc;
+  --ego-gold-gradient: linear-gradient(112deg, #ffda79, #eb9d2d);
+  --ego-page-background: radial-gradient(ellipse at 22% 4%, #ffe6a8 0%, transparent 48%),
+    radial-gradient(ellipse at 100% 100%, #dae4f2 0%, transparent 58%), var(--ego-cream);
+}
+
+.storefront-theme {
+  color-scheme: light;
+  --color-global-bg: var(--ego-cream);
+  --color-global-text: var(--ego-ink);
+  --color-muted-text: var(--ego-muted);
+  --color-panel: var(--ego-paper);
+  --color-panel-soft: var(--ego-field);
+  --color-border: #ddc7a6;
+  --color-border-strong: #b48131;
+  --color-border-subtle: var(--ego-outline);
+  --color-cinema-gold: var(--ego-gold-text);
+  --color-cinema-amber: #aa6517;
+  --color-cinema-crimson: #ae2646;
+  --color-cinema-cyan: #21638a;
+  --color-cinema-emerald: #17653d;
+  --color-danger: #a12332;
+  --color-header-bg: rgb(255 253 249 / 95%);
+  --color-detail-accent: var(--ego-gold-text);
+  --color-detail-accent-strong: #e5ca96;
+  --color-detail-soft: var(--ego-field);
+  --color-detail-border: var(--ego-outline);
+  --color-package-bg: var(--ego-paper);
+  --color-package-text: var(--ego-ink);
+  --color-package-selected-bg: #fff1ca;
+  --color-package-selected-border: #a86c1a;
+  --shadow-soft: 0 20px 55px rgb(41 35 23 / 14%);
+  --shadow-card: 0 10px 28px rgb(41 35 23 / 9%);
+  background: var(--ego-page-background);
+  color: var(--color-global-text);
+}
+
+.storefront-theme :is(.vigoHeader, .vigoGameCover) {
+  box-shadow: var(--shadow-card);
+}
+
+.storefront-theme .vigoBrandGenzy,
+.storefront-theme .vigoBrandTopup {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  animation: none;
+}
+
+.storefront-theme .vigoBrandTopup { color: var(--ego-gold-text); }
+
+.storefront-theme :is(.vigoSearchModal, .vigoSideMenu, .modal-card, .marketHeroStage, .vigoFooter, .packageBonusPill) {
+  background: var(--color-panel);
+}
+
+.storefront-theme :is(.vigoSearchTrigger, .vigoMenuButton, .vigoSideMenu > a, .vigoSideMenu > button, .btn-ghost, .category-tab) {
+  background: var(--color-panel-soft);
+}
+
+.storefront-theme :is(.field-input, .search-input) {
+  background: var(--color-panel-soft);
+}
+
+.storefront-theme :is(.field-input, .search-input)::placeholder {
+  color: var(--color-muted-text);
+}
+
+.storefront-theme .field-label { color: var(--color-global-text); }
+
+.storefront-theme :is(.btn-gold, .category-tab.active, .vigoTelegramButton, .vigoFloatingSupport, .stepBar) {
+  background: var(--ego-gold-gradient);
+  color: #211604;
+}
+
+.storefront-theme .vigoSideMenuTelegram {
+  background: var(--ego-gold-gradient) !important;
+}
+
+.storefront-theme :is(.stepNumBadge, .packageStepCount, .pill-badge) {
+  background: var(--ego-gold-soft);
+  color: var(--ego-gold-text);
+}
+
+.storefront-theme .detailStickyBar {
+  background: var(--color-header-bg);
+}
+
+.storefront-theme .tickerCrimson { color: var(--color-cinema-crimson); }
+
+.storefront-theme .packageCard {
+  box-shadow: 0 3px 9px rgb(41 35 23 / 7%);
+}
+
+.storefront-theme .packageCard.selected {
+  box-shadow: inset 0 0 0 1px var(--color-package-selected-border);
+}
+
+.storefront-theme :is(.marketGameCard, .depositGameCard):hover {
+  box-shadow: var(--shadow-card);
+}

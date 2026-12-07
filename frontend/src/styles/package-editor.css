@@ -1,0 +1,132 @@
+﻿.packageEditor {
+  box-sizing: border-box;
+  width: min(550px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid var(--ego-outline);
+  border-radius: 22px;
+  color-scheme: light;
+  background: var(--ego-paper);
+  color: var(--ego-ink);
+  box-shadow: 0 25px 65px rgb(22 17 12 / 26%);
+}
+
+.packageEditor::backdrop {
+  background: rgb(15 17 26 / 60%);
+  backdrop-filter: blur(3px);
+}
+
+.packageEditorHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.packageEditorHeader h2 { margin: 0; font-size: 1.3rem; }
+
+.packageEditorClose {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ego-muted);
+  background: var(--ego-field);
+  cursor: pointer;
+}
+
+.packageEditorForm, .packageEditorForm label { display: grid; gap: 7px; }
+.packageEditorForm { gap: 13px; }
+
+.packageEditorPreview, .packageEditorUpload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ego-outline);
+  border-radius: 13px;
+}
+
+.packageEditorPreview {
+  padding: 12px;
+  background: var(--ego-gold-soft);
+  overflow-wrap: anywhere;
+}
+
+.packageEditorIcon {
+  flex: 0 0 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--ego-gold-text);
+  background: var(--ego-paper);
+  border-radius: 10px;
+}
+
+.packageEditorIcon img { width: 36px; height: 36px; object-fit: contain; }
+.packageEditorPreview p, .packageEditorUpload p { margin: 3px 0 0; color: var(--ego-muted); font-size: .78rem; }
+.packageEditorUpload { flex-wrap: wrap; justify-content: space-between; background: var(--ego-field); }
+.packageEditorUpload strong, .packageEditorForm label { font-size: .8rem; font-weight: 700; }
+
+.packageEditorForm label.packageEditorUploadButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--ego-outline);
+  border-radius: 8px;
+  background: var(--ego-paper);
+  color: var(--ego-gold-text);
+}
+
+.packageEditorUploadButton:focus-within { outline: 2px solid var(--ego-gold-text); }
+.packageEditorUploadButton input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+
+.packageEditorRow, .packageEditorActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.packageEditorForm :is(input:not([type="file"], [type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 41px;
+  padding: 7px 9px;
+  border: 1px solid #d7c5a9;
+  border-radius: 9px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.packageEditorForm input[readonly] { background: var(--ego-field); color: var(--ego-muted); }
+.packageEditorForm small { font-weight: 500; color: var(--ego-muted); }
+.packageEditorForm .packageEditorActive { display: flex; align-items: center; gap: 7px; }
+.packageEditorActive input { accent-color: #9b5c12; width: 16px; height: 16px; }
+.packageEditorForm .packageEditorError { color: #a12332; margin: 0; }
+
+.packageEditorActions { padding-top: 12px; border-top: 1px solid var(--ego-outline); }
+.packageEditorActions button {
+  min-height: 42px;
+  border: 1px solid var(--ego-outline);
+  border-radius: 9px;
+  color: inherit;
+  background: var(--ego-field);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.packageEditorActions button[type="submit"] { background: var(--ego-gold-gradient); }
+.packageEditor button:disabled { opacity: .55; cursor: wait; }
+.packageEditor :is(button, input, select):focus-visible { outline: 2px solid var(--ego-gold-text); outline-offset: 2px; }
+
+@media (max-width: 360px) {
+  .packageEditorRow { grid-template-columns: 1fr; }
+}
