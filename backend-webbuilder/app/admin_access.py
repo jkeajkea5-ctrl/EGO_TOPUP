@@ -38,9 +38,16 @@ def parse_address(value: str) -> IPAddress:
 
 
 def request_ip(request: Request) -> IPAddress | None:
-    if not request.client:
-        return None
     try:
+        # Vercel replaces X-Forwarded-For with the public client address at its edge.
+        # The platform-generated x-vercel-id distinguishes this path from direct requests.
+        if request.headers.get("x-vercel-id"):
+            forwarded = request.headers.getlist("x-forwarded-for")
+            if len(forwarded) != 1:
+                return None
+            return parse_address(forwarded[0].strip())
+        if not request.client:
+            return None
         peer = parse_address(request.client.host)
         forwarded = request.headers.getlist("x-forwarded-for")
         if not forwarded:

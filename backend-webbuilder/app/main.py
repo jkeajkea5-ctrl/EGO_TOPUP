@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import asyncio
 import logging
 import os
+import tempfile
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -25,7 +26,11 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
-UPLOAD_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
+UPLOAD_ROOT = (
+    os.path.join(tempfile.gettempdir(), "ego-topup-uploads")
+    if os.getenv("VERCEL") == "1"
+    else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
+)
 os.makedirs(os.path.join(UPLOAD_ROOT, "banners"), exist_ok=True)
 
 
@@ -33,8 +38,8 @@ os.makedirs(os.path.join(UPLOAD_ROOT, "banners"), exist_ok=True)
 async def lifespan(_app: FastAPI):
     if len(settings.jwt_secret) < 32:
         raise RuntimeError("Configure JWT_SECRET with at least 32 random characters")
-    if not settings.admin_email.strip() or len(settings.admin_password) < 14:
-        raise RuntimeError("Configure ADMIN_EMAIL and an ADMIN_PASSWORD of at least 14 characters")
+    if not settings.admin_email.strip():
+        raise RuntimeError("Configure ADMIN_EMAIL for the administrator account")
     try:
         admin_access.allowed_networks(settings)
         admin_access.trusted_proxies(settings)
@@ -46,6 +51,12 @@ async def lifespan(_app: FastAPI):
     payment_client = None
     payment_worker = None
     try:
+        existing_admin = await db_manager.db["users"].find_one({
+            "email": settings.admin_email,
+            "role": "admin",
+        })
+        if not existing_admin and len(settings.admin_password) < 14:
+            raise RuntimeError("Set an ADMIN_PASSWORD of at least 14 characters before creating the initial admin")
         key = settings.webbuilder_api_key.get_secret_value()
         payment_key = settings.khqrpay_api_key.get_secret_value()
         g2bulk_key = settings.g2bulk_api_key.get_secret_value().strip()
