@@ -10,12 +10,12 @@ export async function GET() {
       service: "ego-topup-nextjs-api",
       databaseMode: "mongodb_atlas",
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       {
         status: "error",
         service: "ego-topup-nextjs-api",
-        detail: err instanceof Error ? err.message : "DB connection failed",
+        detail: "DB connection failed",
       },
       { status: 500 }
     );

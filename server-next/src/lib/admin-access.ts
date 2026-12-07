@@ -44,15 +44,12 @@ function ipMatchesRule(ipText: string, ruleText: string): boolean {
 
 export function getClientIp(req: NextRequest): string | null {
   // Production proxy must strip incoming forwarding headers and set a single client IP.
-  const forwarded = req.headers.get("x-forwarded-for");
+  const forwarded = req.headers.get(process.env.VERCEL === "1" ? "x-vercel-forwarded-for" : "x-forwarded-for");
   if (forwarded !== null) {
     if (forwarded.includes(",")) return null;
-    const candidate = forwarded.trim();
+    const candidate = forwarded.trim().replace(/^::ffff:(?=\d+\.)/i, "");
     return parseIp(candidate) ? candidate : null;
   }
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return parseIp(realIp) ? realIp.trim() : null;
-  if (process.env.NODE_ENV !== "production") return "127.0.0.1";
   return null;
 }
 
@@ -62,11 +59,17 @@ export function isEnvironmentAllowed(ip: string): boolean {
   return rules.some((rule) => ipMatchesRule(ip, rule));
 }
 
-export async function isAdminIpAllowed(ip: string | null): Promise<boolean> {
+export function adminInviteCollectionName() {
+  return process.env.NODE_ENV === "development" ? "admin_ip_invites_local" : "admin_ip_invites";
+}
+
+export async function isAdminIpAllowed(ip: string | null, email?: string): Promise<boolean> {
   if (!ip) return false;
   if (isEnvironmentAllowed(ip)) return true;
   const db = await getDb();
-  return Boolean(await db.collection("admin_ip_invites").findOne({ approvedIp: ip }));
+  return Boolean(await db.collection(adminInviteCollectionName()).findOne({
+    approvedIp: ip, ...(email ? { email } : {}),
+  }));
 }
 
 export function getMainAdminEmail(): string {

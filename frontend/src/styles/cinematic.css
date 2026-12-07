@@ -1378,6 +1378,8 @@ textarea {
   backdrop-filter: blur(10px);
   display: grid;
   place-items: center;
+  text-decoration: none;
+  text-decoration: none;
   box-shadow: 0 10px 28px rgba(245, 196, 81, 0.35);
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
@@ -1387,6 +1389,42 @@ textarea {
   height: 100%;
   object-fit: contain;
   display: block;
+}
+
+.vigoFloatingSupportLabel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(16, 20, 32, 0.95);
+  backdrop-filter: blur(10px);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-cinema-gold);
+  white-space: nowrap;
+  line-height: 1.2;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.vigoFloatingSupportLabel {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: rgba(16, 20, 32, 0.95);
+  backdrop-filter: blur(10px);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-cinema-gold);
+  white-space: nowrap;
+  line-height: 1.2;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
 .vigoFloatingSupport:hover {
@@ -1735,24 +1773,93 @@ textarea {
   }
   .detailStickyBar {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     z-index: 45;
-    padding: 12px 16px;
-    background: rgba(11, 15, 25, 0.96);
-    border-top: 1px solid var(--color-border);
-    backdrop-filter: blur(12px);
+    padding: 10px 12px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(16, 21, 36, 0.94), rgba(10, 13, 24, 0.96));
+    border: 1px solid rgba(245, 196, 81, 0.24);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
   }
+  .detailStickyMeta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .detailStickyThumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    background: linear-gradient(145deg, rgba(245, 196, 81, 0.16), rgba(225, 29, 72, 0.12));
+    border: 1px solid rgba(245, 196, 81, 0.28);
+    color: var(--color-cinema-gold);
+  }
+  .detailStickyThumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .detailStickyInfo {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .detailStickyName {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--color-global-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .detailStickyPriceRow {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .detailStickyPrice {
+    font-size: 1.08rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-cinema-gold);
+    line-height: 1.1;
+  }
+  .detailStickyPlayer {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-muted-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .detailStickyCta {
+    flex-shrink: 0;
+    border-radius: 12px;
+    padding: 10px 18px;
+    min-height: 44px;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(245, 196, 81, 0.25);
+  }
   .gameDetailPage {
-    padding-bottom: 92px;
+    padding-bottom: 98px;
   }
   .vigoFloatingSupport {
-    bottom: 80px;
+    bottom: 88px;
     right: 14px;
     width: 46px;
     height: 46px;

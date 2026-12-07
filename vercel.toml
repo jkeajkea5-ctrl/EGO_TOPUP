@@ -2,8 +2,7 @@
 root = "frontend/"
 
 [services.api]
-root = "backend-webbuilder/"
-entrypoint = "app.main:app"
+root = "server-next/"
 
 [[rewrites]]
 source = "/api/(.*)"

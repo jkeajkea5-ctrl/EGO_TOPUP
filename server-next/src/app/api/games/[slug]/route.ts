@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCached, setCached } from "@/lib/cache";
 import { getDb, serializeDoc } from "@/lib/db";
 import { g2bulkCatalogue, g2bulkGameCode, guessG2BulkCatalogue } from "@/lib/g2bulk";
+import { gameSlugSchema } from "@/lib/request-validation";
 
 export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await context.params;
+  if (!gameSlugSchema.safeParse(slug).success) return NextResponse.json({ detail: "Invalid game slug" }, { status: 400 });
   const cacheKey = `game:${slug}`;
   const cached = getCached<Record<string, unknown>>(cacheKey);
   if (cached) {
@@ -21,8 +23,8 @@ export async function GET(
   }
 
   let packages = (
-    await db.collection("packages").find({ gameSlug: slug, active: true }).sort({ sortOrder: 1 }).limit(200).toArray()
-  ).map((p) => serializeDoc(p as Record<string, unknown>));
+    await db.collection("packages").find({ gameSlug: slug, active: true, supplierRemoved: { $ne: true } }).sort({ sortOrder: 1 }).limit(200).toArray()
+  ).map((p) => ({ ...serializeDoc(p as Record<string, unknown>), inStock: p.inStock !== false && p.supplierAvailable !== false }) as Record<string, unknown>);
 
   const g2Code = g2bulkGameCode(slug);
   if (g2Code) {

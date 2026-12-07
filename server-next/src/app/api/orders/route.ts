@@ -1,84 +1,102 @@
 import crypto from "node:crypto";
-import { ObjectId } from "mongodb";
+import { MongoServerError, ObjectId } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth";
 import { getDb, serializeDoc } from "@/lib/db";
 import { canonicalRequestHash, makeIdempotencyKey } from "@/lib/webbuilder";
-import { g2bulkCatalogue, g2bulkGameCode, guessG2BulkCatalogue } from "@/lib/g2bulk";
+import { g2bulkCallbackUrl, g2bulkCatalogue, g2bulkGameCode, guessG2BulkCatalogue } from "@/lib/g2bulk";
 import { syncSupplierProducts } from "@/lib/webbuilder";
+import { paymentConfigured, publicOrder, reconcileNextCheckout } from "@/lib/khqrpay";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { parseJsonBody, gameSlugSchema } from "@/lib/request-validation";
+import { z } from "zod";
 
-function buildKhqrPayload(orderId: string, amountUsd: number): string {
-  const amt = amountUsd.toFixed(2);
-  return `00020101021229370016abaakhqrmerchant0113EGO_TOPUP_KH52045999530384054${String(amt.length).padStart(2, "0")}${amt}5802KH5909EGO TOPUP6010Phnom Penh62${String(orderId.length + 4).padStart(2, "0")}01${String(orderId.length).padStart(2, "0")}${orderId}6304A1B2`;
-}
+const createOrderSchema = z.object({
+  gameSlug: gameSlugSchema,
+  // Package IDs are opaque catalog values and are used only as scalar `_id`
+  // equality filters below; do not assume every legacy ID is alphanumeric.
+  packageId: z.string().trim().min(1).max(128).refine((value) => !/[\u0000-\u001f\u007f]/.test(value)),
+  userId: z.string().trim().min(3).max(80),
+  zoneId: z.string().trim().max(80).optional().default(""),
+  verificationId: z.string().trim().regex(/^[a-f0-9]{64}$/),
+  promoCode: z.string().trim().max(40).optional(),
+  contactPhone: z.string().trim().max(32).optional(),
+}).strict();
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const q = (searchParams.get("q") || "").trim();
+  if ([...searchParams.keys()].some((key) => key !== "q") || searchParams.getAll("q").length > 1) {
+    return NextResponse.json({ detail: "Invalid order search" }, { status: 400 });
+  }
+  const rawQuery = searchParams.get("q") || "";
+  const query = z.string().trim().max(100).safeParse(rawQuery);
+  if (!query.success) return NextResponse.json({ detail: "Invalid order search" }, { status: 400 });
+  const q = query.data;
   const db = await getDb();
+  const user = await getUserFromRequest(req);
 
-  if (q) {
-    const orders = await db
-      .collection("orders")
-      .find({
-        $or: [
-          { orderId: { $regex: q, $options: "i" } },
-          { userId: { $regex: q, $options: "i" } },
-          { contactPhone: { $regex: q, $options: "i" } },
-        ],
-      })
-      .sort({ createdAt: -1 })
-      .limit(30)
-      .toArray();
-    return NextResponse.json(orders.map((o) => serializeDoc(o as Record<string, unknown>)));
+  if (user?.role === "admin" && q) {
+    const safeQuery = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const orders = await db.collection("orders").find({
+      $or: [
+        { orderId: { $regex: safeQuery, $options: "i" } },
+        { userId: { $regex: safeQuery, $options: "i" } },
+        { contactPhone: { $regex: safeQuery, $options: "i" } },
+      ],
+    }).sort({ createdAt: -1 }).limit(30).toArray();
+    return NextResponse.json(orders.map((o) => serializeDoc(o as Record<string, unknown>)), { headers: { "Cache-Control": "private, no-store" } });
   }
 
-  const user = await getUserFromRequest(req);
-  if (user) {
+  if (user && user.role !== "admin") {
+    const qFilter = q ? { $or: [
+      { orderId: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
+      { userId: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
+    ] } : {};
     const orders = await db
       .collection("orders")
-      .find({ userEmail: user.email })
+      .find({ userEmail: user.email, ...qFilter })
       .sort({ createdAt: -1 })
       .limit(50)
       .toArray();
-    return NextResponse.json(orders.map((o) => serializeDoc(o as Record<string, unknown>)));
+    return NextResponse.json(orders.map((o) => serializeDoc(o as Record<string, unknown>)), { headers: { "Cache-Control": "private, no-store" } });
   }
-
-  const orders = await db.collection("orders").find({}).sort({ createdAt: -1 }).limit(15).toArray();
-  return NextResponse.json(orders.map((o) => serializeDoc(o as Record<string, unknown>)));
+  if (user?.role === "admin") {
+    const orders = await db.collection("orders").find({}).sort({ createdAt: -1 }).limit(50).toArray();
+    return NextResponse.json(orders.map((o) => serializeDoc(o as Record<string, unknown>)), { headers: { "Cache-Control": "private, no-store" } });
+  }
+  return NextResponse.json({ detail: "Sign in to view orders" }, { status: 401 });
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as {
-    gameSlug?: string;
-    packageId?: string;
-    userId?: string;
-    zoneId?: string;
-    nickname?: string;
-    paymentMethod?: string;
-    promoCode?: string;
-    contactPhone?: string;
-    verificationId?: string;
-    expectedTotalCents?: number;
-  };
+  const limited = await enforceRateLimit(req, "orders-create", { requests: 6, window: "1 m" });
+  if (limited) return limited;
+  if (process.env.VERCEL === "1") {
+    return NextResponse.json({ detail: "Checkout is disabled in the Next.js preview" }, { status: 503 });
+  }
+  const parsed = await parseJsonBody(req, createOrderSchema);
+  if ("response" in parsed) return parsed.response;
+  const body = parsed.data;
 
   const db = await getDb();
+  const storefront = await db.collection("storefront").findOne({ key: "main" });
+  if (storefront?.maintenanceMode || storefront?.khqrEnabled === false || !paymentConfigured()) {
+    return NextResponse.json({ detail: "ABA checkout is temporarily unavailable" }, { status: 503 });
+  }
   const game = await db.collection("games").findOne({ slug: body.gameSlug, active: true });
   if (!game) {
     return NextResponse.json({ detail: "Game not found" }, { status: 404 });
   }
 
-  let pkg = await db.collection("packages").findOne({ gameSlug: body.gameSlug, name: body.packageId });
-  if (!pkg && body.packageId && ObjectId.isValid(body.packageId)) {
-    pkg = await db.collection("packages").findOne({ _id: new ObjectId(body.packageId), gameSlug: body.gameSlug });
-  }
+  let pkg = body.packageId && ObjectId.isValid(body.packageId)
+    ? await db.collection("packages").findOne({ _id: new ObjectId(body.packageId), gameSlug: body.gameSlug })
+    : null;
   if (!pkg && body.packageId) {
     pkg = await db.collection("packages").findOne({ _id: body.packageId, gameSlug: body.gameSlug } as never);
   }
   if (!pkg) {
     return NextResponse.json({ detail: "Package not found" }, { status: 404 });
   }
-  if (pkg.inStock === false) {
+  if (pkg.active !== true || pkg.inStock === false || pkg.supplierRemoved === true || pkg.supplierAvailable === false) {
     return NextResponse.json({ detail: "Selected package is currently out of stock" }, { status: 400 });
   }
   if ((game.requiresZone || pkg.requiresZone) && !(body.zoneId || "").trim()) {
@@ -115,7 +133,7 @@ export async function POST(req: NextRequest) {
     zoneId: (body.zoneId || "").trim(),
     expiresAt: { $gt: new Date() },
   });
-  if (!verification || body.expectedTotalCents !== Math.round(finalPrice * 100)) {
+  if (!verification) {
     return NextResponse.json({ detail: "Your player check expired or the order details changed. Check the player again." }, { status: 409 });
   }
   const supplierProvider = verification.provider || "webbuilder";
@@ -160,10 +178,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ detail: "WebBuilder is temporarily unavailable" }, { status: 503 });
     }
   }
-  const prefix = (process.env.ORDER_PREFIX || "EGO").trim().toUpperCase();
-  const orderId = `${prefix}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-  const idemKey = makeIdempotencyKey(orderId);
   const priceSnapshotCents = Math.round(finalPrice * 100);
+  if (!Number.isSafeInteger(priceSnapshotCents) || priceSnapshotCents < 1 || priceSnapshotCents > 1_000_000) {
+    return NextResponse.json({ detail: "The order amount cannot be paid with ABA KHQR" }, { status: 422 });
+  }
+  const checkoutHash = canonicalRequestHash({ verificationHash, packageId: String(pkg._id) });
+  const prefix = /^[A-Z0-9]{1,12}$/.test(process.env.ORDER_PREFIX || "") ? process.env.ORDER_PREFIX : "EGO";
+  const orderId = `${prefix}-${checkoutHash.slice(0, 32).toUpperCase()}`;
+  const idemKey = makeIdempotencyKey(orderId);
   const reqHash = canonicalRequestHash({
     gameSlug: game.slug,
     packageName: pkg.name,
@@ -173,51 +195,26 @@ export async function POST(req: NextRequest) {
   });
 
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
-  const paymentMethod = body.paymentMethod || "aba_khqr_v2";
   const user = await getUserFromRequest(req);
-
-  let status = "pending_payment";
-  let paidAt: string | null = null;
-  let deliveredAt: string | null = null;
-
-  if (paymentMethod === "ego_wallet") {
-    if (!user) {
-      return NextResponse.json({ detail: "Sign in to pay with EGO Wallet" }, { status: 401 });
-    }
-    const balance = Number(user.walletBalance || 0);
-    if (balance < finalPrice) {
-      return NextResponse.json(
-        { detail: `Insufficient wallet balance ($${balance.toFixed(2)} available, $${finalPrice.toFixed(2)} required)` },
-        { status: 400 }
-      );
-    }
-    await db.collection("users").updateOne({ email: user.email }, { $inc: { walletBalance: -finalPrice } });
-    await db.collection("wallet_transactions").insertOne({
-      userEmail: user.email,
-      type: "purchase",
-      amountUsd: -finalPrice,
-      reference: orderId,
-      description: `${game.name} — ${pkg.name}`,
-      createdAt: now.toISOString(),
-    });
-    status = "completed";
-    paidAt = now.toISOString();
-    deliveredAt = now.toISOString();
-  }
+  const supplierCostUsd = g2bulkProduct?.amount != null
+    ? Number(Number(g2bulkProduct.amount).toFixed(2))
+    : pkg.supplierCostCents != null
+      ? Number((Number(pkg.supplierCostCents) / 100).toFixed(2))
+      : Number((basePrice * 0.86).toFixed(2));
+  const profitUsd = Number((finalPrice - supplierCostUsd).toFixed(2));
 
   const orderDoc: Record<string, unknown> = {
     orderId,
     idempotencyKey: idemKey,
     requestHash: reqHash,
     priceSnapshotCents,
-    webbuilderOrderId: null,
     supplierStatus: null,
     supplierProvider,
     supplierProductId: supplierProvider === "g2bulk" ? null : webbuilderProductId,
     g2bulkGameCode: g2bulkCode,
     g2bulkCatalogueName: g2bulkProduct?.name || null,
     g2bulkCatalogueId: g2bulkProduct?.id ?? null,
+    ...(g2bulkProduct ? { g2bulkCallbackUrl: g2bulkCallbackUrl() ?? null } : {}),
     g2bulkCostUsd: g2bulkProduct?.amount ?? null,
     gameSlug: game.slug,
     gameName: game.name,
@@ -227,21 +224,38 @@ export async function POST(req: NextRequest) {
     zoneId: (body.zoneId || "").trim(),
     nickname: verification.nickname,
     playerVerificationHash: verificationHash,
-    paymentMethod,
+    paymentMethod: "aba_khqr_v2",
     promoCode: appliedPromo,
     basePriceUsd: basePrice,
     discountUsd,
     totalUsd: finalPrice,
-    status,
-    khqrString: paymentMethod === "aba_khqr_v2" ? buildKhqrPayload(orderId, finalPrice) : "",
+    supplierCostUsd,
+    profitUsd,
+    status: "pending_payment",
+    paymentProvider: "khqrpay",
+    managedByWebBuilder: supplierProvider === "webbuilder",
+    payment: { status: "Creating", generation: 1 },
+    nextKhqr: {},
     contactPhone: (body.contactPhone || "").trim(),
     userEmail: user ? user.email : null,
     createdAt: now.toISOString(),
-    expiresAt,
-    paidAt,
-    deliveredAt,
+    paidAt: null,
+    deliveredAt: null,
   };
 
-  await db.collection("orders").insertOne(orderDoc);
-  return NextResponse.json(serializeDoc(orderDoc));
+  const orders = db.collection("orders");
+  const id = new ObjectId(checkoutHash.slice(0, 24));
+  // The sparse unique index accepts multiple missing supplier IDs but only one explicit null.
+  try {
+    await orders.updateOne({ _id: id }, { $setOnInsert: orderDoc }, { upsert: true });
+  } catch (error) {
+    if (!(error instanceof MongoServerError && error.code === 11000)) {
+      return NextResponse.json({ detail: "Could not save the order. Try again shortly." }, { status: 503 });
+    }
+  }
+  const order = await orders.findOne({ _id: id });
+  if (!order || order.requestHash !== reqHash || order.userEmail !== orderDoc.userEmail) {
+    return NextResponse.json({ detail: "Order details changed. Check your player again." }, { status: 409 });
+  }
+  return NextResponse.json(serializeDoc(publicOrder(await reconcileNextCheckout(order))));
 }

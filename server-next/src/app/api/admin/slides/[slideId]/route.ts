@@ -2,6 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth";
 import { invalidateCache } from "@/lib/cache";
 import { getDb } from "@/lib/db";
+import { parseJsonBody } from "@/lib/request-validation";
+import { z } from "zod";
+
+const updateSlideSchema = z.object({
+  active: z.boolean().optional(),
+  title: z.string().trim().min(1).max(120).optional(),
+  imageUrl: z.string().trim().max(2048).refine((value) => value === "" || value.startsWith("/uploads/") || /^https:\/\//i.test(value)).optional(),
+  gameSlug: z.string().trim().max(80).regex(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/).optional(),
+}).strict().refine((value) => Object.keys(value).length > 0);
 
 export async function PATCH(
   req: NextRequest,
@@ -12,7 +21,10 @@ export async function PATCH(
     return NextResponse.json({ detail: "Admin privileges required" }, { status: user ? 403 : 401 });
   }
   const { slideId } = await context.params;
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!/^slide-[a-f0-9]{8}$/i.test(slideId)) return NextResponse.json({ detail: "Invalid slide ID" }, { status: 400 });
+  const parsed = await parseJsonBody(req, updateSlideSchema);
+  if ("response" in parsed) return parsed.response;
+  const body = parsed.data;
   const db = await getDb();
   const storefront = (await db.collection("storefront").findOne({ key: "main" })) || {};
   const slides = Array.isArray((storefront as Record<string, unknown>).slides)
@@ -46,6 +58,7 @@ export async function DELETE(
     return NextResponse.json({ detail: "Admin privileges required" }, { status: user ? 403 : 401 });
   }
   const { slideId } = await context.params;
+  if (!/^slide-[a-f0-9]{8}$/i.test(slideId)) return NextResponse.json({ detail: "Invalid slide ID" }, { status: 400 });
   const db = await getDb();
   const storefront = (await db.collection("storefront").findOne({ key: "main" })) || {};
   const slides = Array.isArray((storefront as Record<string, unknown>).slides)

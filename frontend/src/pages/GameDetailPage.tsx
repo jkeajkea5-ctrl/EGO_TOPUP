@@ -112,7 +112,7 @@ export function GameDetailPage() {
         body: JSON.stringify({ ...accountFields, packageId: pkg._id }),
       });
       if (res.verified !== true || !res.verificationId || !res.nickname?.trim() || !res.region?.trim()) {
-        throw new Error("WebBuilder did not confirm this player. Check the player ID and try again.");
+        throw new Error("មិនអាចផ្ទៀងផ្ទាត់លេខសម្គាល់នេះបានទេ។");
       }
       setVerification({ ...res, accountKey, packageId: pkg._id });
     } catch (err: any) {
@@ -155,8 +155,6 @@ export function GameDetailPage() {
           ...accountFields,
           packageId: selectedPkg._id,
           verificationId: verifiedAccount.verificationId,
-          expectedTotalCents: Math.round(finalPrice * 100),
-          paymentMethod: "aba_khqr_v2",
         }),
       });
       const checkoutBackground = order.status === "pending_payment" && order.paymentProvider === "khqrpay";
@@ -210,7 +208,6 @@ export function GameDetailPage() {
           </div>
           <div className="detailGameTitle">
             <h1>{game.name}</h1>
-            {game.region && <p>{game.region}</p>}
           </div>
         </div>
       </header>
@@ -475,36 +472,33 @@ export function GameDetailPage() {
         </aside>
       </div>
 
-      {/* Mobile Sticky Checkout Bar (Cloned detailStickyBar) */}
+      {/* Mobile Sticky Checkout Bar */}
       <div className="detailStickyBar">
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-          <div className="packageTypeIcon" style={{ width: 38, height: 38, gridRow: "auto", flexShrink: 0 }}>
-            <Gem size={18} />
+        <div className="detailStickyMeta">
+          <div className="detailStickyThumb">
+            {verifiedAccount && selectedPkg?.iconUrl ? (
+              <img src={selectedPkg.iconUrl} alt="" />
+            ) : (
+              <Gem size={18} />
+            )}
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                color: "var(--color-global-text)",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
+          <div className="detailStickyInfo">
+            <div className="detailStickyName">
               {verifiedAccount && selectedPkg ? selectedPkg.name : "Select package"}
             </div>
-            <div style={{ fontSize: "1.08rem", fontWeight: 900, color: "var(--color-cinema-gold)" }}>
-              ${finalPrice.toFixed(2)}
+            <div className="detailStickyPriceRow">
+              <span className="detailStickyPrice">${finalPrice.toFixed(2)}</span>
+              {verifiedAccount ? (
+                <span className="detailStickyPlayer">{verifiedAccount.nickname}</span>
+              ) : null}
             </div>
           </div>
         </div>
         <button
           type="button"
-          className="btn btn-gold"
+          className="btn btn-gold detailStickyCta"
           disabled={submitting || verifying || !selectedPkg?.inStock || !verifiedAccount || (requiresZone && !zoneId.trim())}
           onClick={handleCreateOrder}
-          style={{ flexShrink: 0 }}
         >
           <Sparkles size={15} />
           <span>{submitting ? "Processing..." : "Buy Now"}</span>

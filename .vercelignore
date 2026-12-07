@@ -1,0 +1,7 @@
+**/.env
+**/.env.*
+**/node_modules/
+**/.next/
+**/dist/
+.claude/
+server-next/uploads/

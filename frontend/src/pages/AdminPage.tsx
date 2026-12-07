@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Boxes,
   CalendarDays,
-  CheckCircle2,
   ClipboardCheck,
+  ChevronLeft,
+  ChevronRight,
   FileSpreadsheet,
   Gamepad2,
   Images,
@@ -28,7 +29,11 @@ import { apiFetch, getStoredToken, type GameItem, type OrderRecord, type SlideIt
 import { AdminSecuritySettings } from "../components/AdminSecuritySettings";
 import { SupplierBalanceCard } from "../components/SupplierBalanceCard";
 import { PackageEditor } from "../components/PackageEditor";
+import { catalogGroup, catalogOptions } from "../api/packageCatalog";
 import { useAuth } from "../context/AuthContext";
+import "../styles/admin-orders.css";
+import "../styles/packages-manager.css";
+import "../styles/admin-responsive.css";
 
 type TabId =
   | "orders"
@@ -53,18 +58,51 @@ const TABS: { id: TabId; label: string; icon: typeof ClipboardCheck }[] = [
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
+const PACKAGES_PER_PAGE = 20;
+
+function packageStatus(pkg: DashboardResponse["packages"][number]) {
+  if (pkg.supplierRemoved) return { label: "Removed by supplier", tone: "attention" };
+  if (pkg.active === false) return { label: "Hidden", tone: "neutral" };
+  if (pkg.inStock === false || pkg.supplierAvailable === false) return { label: "Out of stock", tone: "pending" };
+  return { label: "Active", tone: "success" };
+}
+
+function paymentStatus(order: OrderRecord) {
+  if (order.paidAt || order.payment?.status === "Paid") return { label: "Paid", tone: "success" };
+  if (order.payment?.status === "UnderPaid" || order.paymentIssue === "underpaid") {
+    return { label: "Underpaid", tone: "attention" };
+  }
+  if (order.payment?.status === "Expired") return { label: "Expired", tone: "attention" };
+  if (order.payment?.status === "Failed") return { label: "Failed", tone: "attention" };
+  if (order.payment?.status === "Cancelled") return { label: "Cancelled", tone: "neutral" };
+  return { label: order.status === "pending_payment" ? "Awaiting payment" : "Unconfirmed", tone: "neutral" };
+}
+
+function deliveryStatus(order: OrderRecord) {
+  if (order.status === "failed") return { label: "Failed", tone: "attention" };
+  if (order.status === "manual_review" || order.fulfillmentIssue) return { label: "Needs review", tone: "attention" };
+  if (order.status === "completed") return { label: "Delivered", tone: "success" };
+  if (order.status === "pending_fulfillment" || order.status === "processing") {
+    return { label: order.status === "processing" ? "In progress" : "Pending fulfillment", tone: "pending" };
+  }
+  return { label: "Not started", tone: "neutral" };
+}
+
 interface DashboardResponse {
   stats: {
+    range?: "today" | "7d" | "1m" | "all";
     totalGames: number;
     totalOrders: number;
     completedOrders: number;
     totalRevenueUsd: number;
+    totalCostUsd?: number;
+    totalProfitUsd?: number;
     openOrders: number;
     activity: { label: string; revenue: number; orders: number }[];
     topGames: { name: string; revenue: number; count: number }[];
   };
   settings: { khqrEnabled: boolean; maintenanceMode: boolean; telegramUrl: string };
-  packages: { _id: string; gameSlug: string; name: string; priceUsd: number; active?: boolean; inStock?: boolean }[];
+  packages: { _id: string; gameSlug: string; name: string; priceUsd: number; packageCategory?: string; active?: boolean; inStock?: boolean; supplierRemoved?: boolean; supplierAvailable?: boolean }[];
   promos: { code: string; description?: string; discountPercent: number; active: boolean }[];
   users: { _id: string; email: string; name: string; role: string }[];
   canManageAdmins?: boolean;
@@ -76,27 +114,26 @@ interface DashboardResponse {
 export function AdminPage() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const [activeTab, setActiveTab] = useState<TabId>(() => TABS.find((tab) => tab.id === pathname.split("/")[2])?.id ?? "orders");
+  const activeTab = TABS.find((tab) => tab.id === pathname.split("/")[2])?.id ?? "orders";
+  const setActiveTab = (tab: TabId) => navigate(tab === "orders" ? "/admin" : "/admin/" + tab);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dash, setDash] = useState<DashboardResponse | null>(null);
+  const [metricsRange, setMetricsRange] = useState<"today" | "7d" | "1m" | "all">("today");
   const [loading, setLoading] = useState(false);
   const [liveSync, setLiveSync] = useState(true);
-  const [syncingG2Bulk, setSyncingG2Bulk] = useState(false);
+  const [syncingSupplier, setSyncingSupplier] = useState<"g2bulk" | "webbuilder" | null>(null);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [chartType, setChartType] = useState<"combo" | "bar" | "line">("combo");
 
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatus, setOrderStatus] = useState("all");
 
-  // Modals for adding Game or Package
-  const [gameModal, setGameModal] = useState(false);
-  const [newGameName, setNewGameName] = useState("");
-  const [newGameSlug, setNewGameSlug] = useState("");
-  const [newGameCategory, setNewGameCategory] = useState("MOBA");
-  const [newGameCurrency, setNewGameCurrency] = useState("Diamonds");
+  // Modals for adding Package
+  const [uploadingGameSlug, setUploadingGameSlug] = useState<string | null>(null);
 
   const [pkgModal, setPkgModal] = useState(false);
   const [editingPackageId, setEditingPackageId] = useState<string | null>(null);
@@ -104,6 +141,22 @@ export function AdminPage() {
   const [pkgName, setPkgName] = useState("");
   const [pkgAmount, setPkgAmount] = useState("");
   const [pkgPrice, setPkgPrice] = useState("1.99");
+  const [pkgCategory, setPkgCategory] = useState("diamonds");
+  const [catalogFilter, setCatalogFilter] = useState("");
+  const [catalogGame, setCatalogGame] = useState("");
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogPage, setCatalogPage] = useState(1);
+  const gameNames = new Map(dash?.games.map((game) => [game.slug, game.name]));
+  const packageQuery = catalogSearch.trim().toLowerCase();
+  const catalogPackages = (dash?.packages ?? []).filter((pkg) =>
+    (!catalogGame || pkg.gameSlug === catalogGame) &&
+    (!catalogFilter || catalogGroup(pkg.packageCategory).value === catalogFilter) &&
+    (!packageQuery || [pkg.name, gameNames.get(pkg.gameSlug) ?? pkg.gameSlug]
+      .some((value) => value.toLowerCase().includes(packageQuery))));
+  const catalogPageCount = Math.max(1, Math.ceil(catalogPackages.length / PACKAGES_PER_PAGE));
+  const currentCatalogPage = Math.min(catalogPage, catalogPageCount);
+  const catalogOffset = (currentCatalogPage - 1) * PACKAGES_PER_PAGE;
+  const visiblePackages = catalogPackages.slice(catalogOffset, catalogOffset + PACKAGES_PER_PAGE);
 
   const [slideTitle, setSlideTitle] = useState("");
   const [slideGameSlug, setSlideGameSlug] = useState("");
@@ -113,9 +166,11 @@ export function AdminPage() {
   const [settingsDraft, setSettingsDraft] = useState<Partial<DashboardResponse["settings"]>>({});
   const [saving, setSaving] = useState(false);
 
+  const dashboardUrl = (range = metricsRange) => `/api/admin/dashboard?include_supplier=false&range=${range}`;
+
   const loadDash = () => {
     setLoading(true);
-    apiFetch<DashboardResponse>("/api/admin/dashboard?include_supplier=false")
+    apiFetch<DashboardResponse>(dashboardUrl())
       .then((res) => {
         setDash(res);
         setError("");
@@ -130,7 +185,7 @@ export function AdminPage() {
     setNotice("");
     try {
       await apiFetch(path, { method: "PATCH", body: JSON.stringify(body) });
-      const next = await apiFetch<DashboardResponse>("/api/admin/dashboard?include_supplier=false");
+      const next = await apiFetch<DashboardResponse>(dashboardUrl());
       setDash(next);
       reset?.();
       setNotice(message);
@@ -143,7 +198,7 @@ export function AdminPage() {
 
   useEffect(() => {
     if (user?.role === "admin") loadDash();
-  }, [user?.role]);
+  }, [user?.role, metricsRange]);
 
   useEffect(() => {
     if (user?.role !== "admin" || !liveSync) return;
@@ -151,7 +206,7 @@ export function AdminPage() {
     const controller = new AbortController();
     const refresh = async () => {
       try {
-        const result = await apiFetch<DashboardResponse>("/api/admin/dashboard?include_supplier=false", { signal: controller.signal });
+        const result = await apiFetch<DashboardResponse>(dashboardUrl(), { signal: controller.signal });
         if (!controller.signal.aborted) setDash(result);
       } catch (err) {
         if (!controller.signal.aborted) setError((err as Error).message);
@@ -164,13 +219,14 @@ export function AdminPage() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [user?.role, liveSync]);
+  }, [user?.role, liveSync, metricsRange]);
 
   const filteredOrders = useMemo(() => {
     if (!dash) return [];
     const q = orderSearch.trim().toLowerCase();
     return dash.orders.filter((o) => {
-      const stOk = orderStatus === "all" || o.status === orderStatus;
+      const stOk = orderStatus === "all" ||
+        (orderStatus === "paid" ? paymentStatus(o).label === "Paid" : o.status === orderStatus);
       const qOk =
         !q ||
         o.orderId.toLowerCase().includes(q) ||
@@ -183,30 +239,36 @@ export function AdminPage() {
   const liveChartSeries = dash?.stats.activity ?? [];
   const topGamesSeries = dash?.stats.topGames ?? [];
 
-  const updateOrderStatus = async (orderId: string, status: string) => {
-    await apiFetch(`/api/admin/orders/${orderId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ status }),
+  const uploadGameIconFile = async (file: File): Promise<string> => {
+    if (file.size > 5 * 1024 * 1024) throw new Error("Game icon must be 5 MB or smaller.");
+    const fd = new FormData();
+    fd.append("file", file);
+    const tok = getStoredToken();
+    const res = await fetch("/api/admin/uploads/game-icon", {
+      method: "POST",
+      headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+      body: fd,
     });
-    setNotice(`Order ${orderId} marked as ${status}.`);
-    loadDash();
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Upload failed");
+    return data.url;
   };
 
-  const confirmBankPayment = async (order: OrderRecord) => {
-    const bankReference = window.prompt(
-      `Enter the bank transaction reference after verifying the USD ${order.totalUsd.toFixed(2)} payment.`,
-    )?.trim();
-    if (!bankReference) return;
+  const handleGameIconUpload = async (g: GameItem, file: File) => {
     setError("");
+    setUploadingGameSlug(g.slug);
     try {
-      await apiFetch(`/api/orders/${order.orderId}/confirm-payment`, {
-        method: "POST",
-        body: JSON.stringify({ bankReference, amountCents: Math.round(order.totalUsd * 100) }),
+      const url = await uploadGameIconFile(file);
+      await apiFetch(`/api/admin/games/${g.slug}`, {
+        method: "PATCH",
+        body: JSON.stringify({ imageUrl: url }),
       });
-      setNotice(`Payment recorded for ${order.orderId}.`);
-      await loadDash();
-    } catch (err) {
-      setError((err as Error).message);
+      setNotice(`Updated icon for ${g.name}.`);
+      loadDash();
+    } catch (err: any) {
+      setError(err.message || "Failed to upload game icon");
+    } finally {
+      setUploadingGameSlug(null);
     }
   };
 
@@ -218,33 +280,16 @@ export function AdminPage() {
     loadDash();
   };
 
-  const handleCreateGame = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await apiFetch("/api/admin/games", {
-      method: "POST",
-      body: JSON.stringify({
-        name: newGameName,
-        slug: newGameSlug || newGameName.toLowerCase().replace(/\s+/g, "-"),
-        category: newGameCategory,
-        currencyLabel: newGameCurrency,
-      }),
-    });
-    setGameModal(false);
-    setNewGameName("");
-    setNewGameSlug("");
-    setNotice("New game created.");
-    loadDash();
-  };
-
   const handleCreatePackage = async (e: React.FormEvent) => {
     e.preventDefault();
     await apiFetch("/api/admin/packages", {
       method: "POST",
       body: JSON.stringify({
-        gameSlug: pkgGameSlug || dash?.games[0]?.slug,
+        gameSlug: pkgGameSlug || catalogGame || dash?.games[0]?.slug,
         name: pkgName,
         amountLabel: pkgAmount || pkgName,
         priceUsd: Number(pkgPrice),
+        packageCategory: pkgCategory,
       }),
     });
     setPkgModal(false);
@@ -254,37 +299,47 @@ export function AdminPage() {
     loadDash();
   };
 
-  const guessG2BulkPackages = async () => {
-    setSyncingG2Bulk(true);
+  const syncCatalog = async (supplier: "g2bulk" | "webbuilder") => {
+    setSyncingSupplier(supplier);
     setError("");
+    setNotice("");
     try {
-      const result = await apiFetch<{ games: { game: string; matched: number; unmatched: number }[] }>(
-        "/api/admin/supplier/g2bulk/sync",
-        { method: "POST", body: JSON.stringify({}) },
+      const result = await apiFetch<{ added: number; updated: number; hidden: number; games: number }>(
+        supplier === "g2bulk" ? "/api/admin/supplier/g2bulk/sync" : "/api/admin/supplier/sync",
+        { method: "POST" },
       );
-      const matched = result.games.reduce((sum, game) => sum + game.matched, 0);
-      const unmatched = result.games.reduce((sum, game) => sum + game.unmatched, 0);
-      setNotice(`G2Bulk matched ${matched} packages. ${unmatched} need a manual match.`);
+      const label = supplier === "g2bulk" ? "G2Bulk" : "WebBuilder";
+      setNotice(`${label} synced across ${result.games} game(s). Added ${result.added}, updated ${result.updated}, hidden ${result.hidden}.`);
       loadDash();
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setSyncingG2Bulk(false);
+      setSyncingSupplier(null);
     }
   };
 
   const exportOrdersCsv = () => {
-    const header = ["OrderID", "Game", "Package", "PlayerID", "TotalUSD", "Status", "CreatedAt"];
-    const rows = filteredOrders.map((o) => [
-      o.orderId,
-      o.gameName,
-      o.packageName,
-      o.userId,
-      o.totalUsd.toFixed(2),
-      o.status,
-      o.createdAt,
-    ]);
-    const csv = [header, ...rows].map((r) => r.join(",")).join("\n");
+    const header = ["OrderID", "Game", "Package", "PlayerID", "TotalUSD", "CostUSD", "ProfitUSD", "Payment", "Delivery", "CreatedAt"];
+    const rows = filteredOrders.map((o) => {
+      const cost = o.supplierCostUsd ?? Number((o.totalUsd * 0.86).toFixed(2));
+      const profit = o.profitUsd ?? Number((o.totalUsd - cost).toFixed(2));
+      return [
+        o.orderId,
+        o.gameName,
+        o.packageName,
+        o.userId,
+        o.totalUsd.toFixed(2),
+        cost.toFixed(2),
+        profit.toFixed(2),
+        paymentStatus(o).label,
+        deliveryStatus(o).label,
+        o.createdAt,
+      ];
+    });
+    const csv = [header, ...rows].map((r) => r.map((value) => {
+      const safe = /^[=+@\-\t\r\n]/.test(value) ? "'" + value : value;
+      return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -330,18 +385,20 @@ export function AdminPage() {
             <button
               type="button"
               className="btn btn-ghost"
+              data-admin-action="refresh"
               style={{ padding: "8px 10px" }}
               onClick={loadDash}
               title="Refresh data"
             >
               <RefreshCw size={15} />
             </button>
-            <Link to="/" className="btn btn-ghost" style={{ padding: "8px 12px", fontSize: "0.8rem" }}>
+            <Link to="/" className="btn btn-ghost adminStorefrontShortcut" style={{ padding: "8px 12px", fontSize: "0.8rem" }}>
               Storefront
             </Link>
             <button
               type="button"
               className="btn btn-crimson"
+              data-admin-action="logout"
               style={{ padding: "8px 10px" }}
               onClick={logout}
               title="Sign out"
@@ -362,15 +419,15 @@ export function AdminPage() {
 
       {/* Mobile Admin Drawer */}
       {mobileMenuOpen ? (
-        <div className="vigoModalBackdrop" onClick={() => setMobileMenuOpen(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <strong>Admin Navigation</strong>
-              <button type="button" className="btn btn-ghost" style={{ padding: "6px" }} onClick={() => setMobileMenuOpen(false)}>
+        <div className="adminMobileBackdrop" onClick={() => setMobileMenuOpen(false)}>
+          <div className="adminMobileDrawer" role="dialog" aria-modal="true" aria-label="Admin navigation" onClick={(e) => e.stopPropagation()}>
+            <div className="adminMobileDrawerHeader">
+              <strong>Admin navigation</strong>
+              <button type="button" className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)} aria-label="Close admin menu">
                 <X size={16} />
               </button>
             </div>
-            <div style={{ display: "grid", gap: "8px" }}>
+            <div className="adminMobileDrawerLinks">
               {TABS.map((t) => {
                 const Icon = t.icon;
                 return (
@@ -389,6 +446,12 @@ export function AdminPage() {
                   </button>
                 );
               })}
+            </div>
+            <div className="adminMobileDrawerFooter">
+              <Link to="/" className="btn btn-ghost" onClick={() => setMobileMenuOpen(false)}>Open storefront</Link>
+              <button type="button" className="btn btn-crimson" onClick={logout}>
+                <LogOut size={16} /> Sign out
+              </button>
             </div>
           </div>
         </div>
@@ -419,14 +482,34 @@ export function AdminPage() {
           </div>
         ) : null}
 
+        <div className="adminRangeToolbar" role="group" aria-label="Dashboard date range">
+          <span>Daily</span>
+          {([
+            ["today", "Today"],
+            ["7d", "7 days"],
+            ["1m", "1M"],
+            ["all", "All"],
+          ] as const).map(([range, label]) => (
+            <button key={range} type="button" className={metricsRange === range ? "active" : ""}
+              aria-pressed={metricsRange === range} onClick={() => setMetricsRange(range)}>
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* KPI Summary Strip */}
         <section className="adminSummaryCards">
-          {[
-            { label: "Total Revenue", val: dash ? `$${dash.stats.totalRevenueUsd.toFixed(2)}` : "—", sub: "Completed orders", icon: WalletCards },
-            { label: "Total Orders", val: dash?.stats.totalOrders ?? "—", sub: dash ? `${dash.stats.completedOrders} delivered` : "", icon: ClipboardCheck },
-            { label: "Active Games", val: dash?.stats.totalGames ?? "—", sub: "Storefront catalog", icon: Gamepad2 },
-            { label: "Open Orders", val: dash?.stats.openOrders ?? "—", sub: "Awaiting payment or fulfillment", icon: TrendingUp },
-          ].map((k) => {
+          {(() => {
+            const rev = dash?.stats.totalRevenueUsd ?? 0;
+            const cost = dash?.stats.totalCostUsd ?? Number((rev * 0.86).toFixed(2));
+            const profit = dash?.stats.totalProfitUsd ?? Number((rev - cost).toFixed(2));
+            return [
+              { label: "Total Revenue", val: dash ? `$${rev.toFixed(2)}` : "—", sub: "Completed orders", icon: WalletCards },
+              { label: "Cost Price", val: dash ? `$${cost.toFixed(2)}` : "—", sub: "Supplier cost", icon: Boxes },
+              { label: "Net Profit", val: dash ? `$${profit.toFixed(2)}` : "—", sub: rev > 0 ? `${Math.round((profit / rev) * 100)}% margin` : "0% margin", icon: TrendingUp },
+              { label: "Total Orders", val: dash?.stats.totalOrders ?? "—", sub: dash ? `${dash.stats.completedOrders} delivered` : "", icon: ClipboardCheck },
+            ];
+          })().map((k) => {
             const Icon = k.icon;
             return (
               <article key={k.label} className="cinema-panel" style={{ padding: "16px 18px", display: "flex", alignItems: "center", gap: "14px" }}>
@@ -449,12 +532,24 @@ export function AdminPage() {
             <div className="cinema-panel" style={{ padding: "20px" }}>
               <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: "1.08rem" }}>Revenue &amp; orders ? Bangkok time</h2>
+                  <h2 style={{ margin: 0, fontSize: "1.08rem" }}>Revenue &amp; orders · Bangkok time</h2>
                   <small style={{ color: "var(--color-muted-text)" }}>
                     {hoverIdx !== null && liveChartSeries[hoverIdx]
                       ? `${liveChartSeries[hoverIdx].label} — $${liveChartSeries[hoverIdx].revenue.toFixed(2)} (${liveChartSeries[hoverIdx].orders} orders)`
-                      : "Last 24 hours ? four-hour intervals"}
+                      : metricsRange === "today" ? "Today — by hour" :
+                        metricsRange === "7d" ? "Last 7 days — daily totals" :
+                          metricsRange === "1m" ? "Last 30 days — daily totals" : "All time — yearly totals"}
                   </small>
+                  <div style={{ display: "flex", gap: "12px", marginTop: "6px", fontSize: "0.74rem", color: "var(--color-muted-text)" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 999, background: "#f5c451", display: "inline-block" }} />
+                      Revenue (USD)
+                    </span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                      <span style={{ width: 8, height: 8, borderRadius: 2, background: "#38bdf8", display: "inline-block" }} />
+                      Orders
+                    </span>
+                  </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   {(["combo", "bar", "line"] as const).map((mode) => (
@@ -485,7 +580,7 @@ export function AdminPage() {
                 </div>
               </div>
 
-              {liveChartSeries.length < 2 ? <p>Loading activity…</p> : (() => {
+              {liveChartSeries.length === 0 ? <p>Loading activity…</p> : (() => {
                 const W = 620;
                 const H = 205;
                 const padX = 42;
@@ -493,28 +588,28 @@ export function AdminPage() {
                 const maxRev = Math.max(...liveChartSeries.map((d) => d.revenue), 10);
                 const maxOrd = Math.max(...liveChartSeries.map((d) => d.orders), 5);
                 const pts = liveChartSeries.map((d, i) => {
-                  const x = padX + (i * (W - padX * 2)) / (liveChartSeries.length - 1);
+                  const x = liveChartSeries.length === 1 ? W / 2 : padX + (i * (W - padX * 2)) / (liveChartSeries.length - 1);
                   const y = H - padY - (d.revenue / maxRev) * (H - padY * 2);
                   const barH = (d.orders / maxOrd) * (H - padY * 2) * 0.72;
                   const barY = H - padY - barH;
                   return { x, y, barH, barY, ...d };
                 });
+                const barWidth = Math.max(8, Math.min(24, ((W - padX * 2) / Math.max(pts.length, 1)) * 0.56));
+                const labelStep = pts.length > 10 ? Math.ceil(pts.length / 6) : 1;
                 const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
                 const areaPath = `${linePath} L ${pts[pts.length - 1].x} ${H - padY} L ${pts[0].x} ${H - padY} Z`;
+                const hovered = hoverIdx !== null ? pts[hoverIdx] : null;
 
                 return (
                   <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", overflow: "visible" }}>
                     <defs>
                       <linearGradient id="egoChartGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#f5c451" stopOpacity="0.42" />
-                        <stop offset="100%" stopColor="#f5c451" stopOpacity="0.02" />
-                      </linearGradient>
-                      <linearGradient id="egoBarGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#e11d48" stopOpacity="0.85" />
-                        <stop offset="100%" stopColor="#e11d48" stopOpacity="0.22" />
+                        <stop offset="0%" stopColor="#f5c451" stopOpacity="0.24" />
+                        <stop offset="100%" stopColor="#f5c451" stopOpacity="0.01" />
                       </linearGradient>
                     </defs>
 
+                    {/* Clean Horizontal Gridlines + Y-axis labels */}
                     {[0, 0.25, 0.5, 0.75, 1].map((r) => {
                       const gy = H - padY - r * (H - padY * 2);
                       const val = (maxRev * r).toFixed(0);
@@ -525,104 +620,220 @@ export function AdminPage() {
                             y1={gy}
                             x2={W - padX}
                             y2={gy}
-                            stroke="rgba(148,163,184,0.12)"
-                            strokeDasharray="4 4"
+                            stroke={r === 0 ? "rgba(148,163,184,0.35)" : "rgba(148,163,184,0.12)"}
+                            strokeDasharray={r === 0 ? undefined : "4 4"}
                           />
-                          <text x={padX - 8} y={gy + 4} textAnchor="end" fontSize="10" fill="#64748b">
+                          <text x={padX - 8} y={gy + 4} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
                             ${val}
                           </text>
                         </g>
                       );
                     })}
 
+                    {/* Left Y-axis spine */}
+                    <line x1={padX} y1={padY - 4} x2={padX} y2={H - padY} stroke="rgba(148,163,184,0.3)" />
+
+                    {/* Hover crosshair */}
+                    {hovered ? (
+                      <line
+                        x1={hovered.x}
+                        y1={padY - 4}
+                        x2={hovered.x}
+                        y2={H - padY}
+                        stroke="rgba(245, 196, 81, 0.45)"
+                        strokeWidth="1"
+                        strokeDasharray="3 3"
+                      />
+                    ) : null}
+
+                    {/* Crisp Bar Graph */}
                     {(chartType === "combo" || chartType === "bar") ? (
                       pts.map((p, i) => (
                         <rect
                           key={`bar-${p.label}`}
-                          x={p.x - 14}
+                          x={p.x - barWidth / 2}
                           y={p.barY}
-                          width={28}
-                          height={Math.max(4, p.barH)}
-                          rx={6}
-                          fill={hoverIdx === i ? "#fb7185" : "url(#egoBarGrad)"}
+                          width={barWidth}
+                          height={Math.max(2, p.barH)}
+                          rx={3}
+                          fill={hoverIdx === i ? "#38bdf8" : "rgba(56, 189, 248, 0.72)"}
                           onMouseEnter={() => setHoverIdx(i)}
                           onMouseLeave={() => setHoverIdx(null)}
-                          style={{ cursor: "pointer", transition: "all 0.2s ease" }}
+                          style={{ cursor: "pointer", transition: "fill 0.15s ease" }}
                         />
                       ))
                     ) : null}
 
+                    {/* Crisp Line Graph */}
                     {(chartType === "combo" || chartType === "line") ? (
                       <>
                         <path d={areaPath} fill="url(#egoChartGrad)" />
-                        <path d={linePath} fill="none" stroke="#f5c451" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                        <path
+                          d={linePath}
+                          fill="none"
+                          stroke="#f5c451"
+                          strokeWidth="2.2"
+                          strokeLinejoin="round"
+                        />
                       </>
                     ) : null}
 
-                    {pts.map((p, i) => (
-                      <g
-                        key={p.label}
-                        onMouseEnter={() => setHoverIdx(i)}
-                        onMouseLeave={() => setHoverIdx(null)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        {(chartType === "combo" || chartType === "line") ? (
-                          <circle
-                            cx={p.x}
-                            cy={p.y}
-                            r={hoverIdx === i ? 6 : 4}
-                            fill={hoverIdx === i ? "#e11d48" : "#f5c451"}
-                            stroke="#07090f"
-                            strokeWidth="2"
-                          />
-                        ) : null}
-                        <text
-                          x={p.x}
-                          y={H - 3}
-                          textAnchor="middle"
-                          fontSize="11"
-                          fill="#94a3b8"
-                          fontWeight="600"
+                    {pts.map((p, i) => {
+                      const showLabel = i % labelStep === 0 || (i === pts.length - 1 && pts.length - 1 - Math.floor((pts.length - 1) / labelStep) * labelStep >= 2);
+                      return (
+                        <g
+                          key={p.label}
+                          onMouseEnter={() => setHoverIdx(i)}
+                          onMouseLeave={() => setHoverIdx(null)}
+                          style={{ cursor: "pointer" }}
                         >
-                          {p.label}
-                        </text>
-                      </g>
-                    ))}
+                          {(chartType === "combo" || chartType === "line") ? (
+                            <circle
+                              cx={p.x}
+                              cy={p.y}
+                              r={hoverIdx === i ? 5 : 3}
+                              fill={hoverIdx === i ? "#ffffff" : "#f5c451"}
+                              stroke="#07090f"
+                              strokeWidth="1.5"
+                            />
+                          ) : null}
+                          {showLabel ? (
+                            <text
+                              x={p.x}
+                              y={H - 3}
+                              textAnchor="middle"
+                              fontSize="10.5"
+                              fill={hoverIdx === i ? "#f5c451" : "#94a3b8"}
+                              fontWeight="600"
+                            >
+                              {p.label}
+                            </text>
+                          ) : null}
+                        </g>
+                      );
+                    })}
+
+                    {/* Floating Tooltip Card on Hover */}
+                    {hovered ? (() => {
+                      const tipW = 136;
+                      const tipH = 44;
+                      const tx = Math.min(Math.max(hovered.x - tipW / 2, padX), W - padX - tipW);
+                      const ty = Math.max(4, Math.min(hovered.y, hovered.barY) - tipH - 8);
+                      return (
+                        <g style={{ pointerEvents: "none" }}>
+                          <rect x={tx} y={ty} width={tipW} height={tipH} rx={8} fill="#0b101b" stroke="#f5c451" strokeWidth="1" />
+                          <text x={tx + 10} y={ty + 17} fontSize="10.5" fontWeight="800" fill="#f8fafc">
+                            {hovered.label} · ${hovered.revenue.toFixed(2)}
+                          </text>
+                          <text x={tx + 10} y={ty + 33} fontSize="10" fontWeight="600" fill="#38bdf8">
+                            Orders: {hovered.orders}
+                          </text>
+                        </g>
+                      );
+                    })() : null}
                   </svg>
                 );
               })()}
             </div>
 
-            <div className="cinema-panel" style={{ padding: "20px" }}>
-              <h2 style={{ margin: "0 0 14px", fontSize: "1.08rem" }}>Top games by completed sales</h2>
-              <div style={{ display: "grid", gap: "14px" }}>
-                {(() => {
-                  if (!topGamesSeries.length) return <p>{dash ? "No completed sales yet." : "Loading sales?"}</p>;
-                  const maxGameRev = Math.max(...topGamesSeries.map((g) => g.revenue), 0.01);
-                  return topGamesSeries.map((g) => {
-                    const pct = Math.round((g.revenue / maxGameRev) * 100);
-                    return (
-                      <div key={g.name}>
-                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem", marginBottom: "5px" }}>
-                          <span style={{ fontWeight: 700 }}>{g.name}</span>
-                          <span style={{ color: "var(--color-cinema-gold)", fontWeight: 800 }}>
-                            ${g.revenue.toFixed(2)} ({g.count})
-                          </span>
-                        </div>
-                        <div style={{ height: 8, borderRadius: 999, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
-                          <div
-                            style={{
-                              width: `${pct}%`,
-                              height: "100%",
-                              borderRadius: 999,
-                              background: "linear-gradient(90deg, var(--color-cinema-gold), var(--color-cinema-crimson))",
-                              transition: "width 0.35s ease",
-                            }}
-                          />
+            <div className="cinema-panel" style={{ padding: "20px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
+                  <h2 style={{ margin: 0, fontSize: "1.08rem" }}>Top games by completed sales</h2>
+                  <span className="pill-badge" style={{ fontSize: "0.72rem" }}>
+                    {topGamesSeries.length} active
+                  </span>
+                </div>
+
+                {!topGamesSeries.length ? (
+                  <p style={{ color: "var(--color-muted-text)", fontSize: "0.9rem" }}>
+                    {dash ? "No completed sales yet." : "Loading sales..."}
+                  </p>
+                ) : (() => {
+                  const totalTopRev = topGamesSeries.reduce((s, g) => s + g.revenue, 0) || 1;
+                  const colors = ["#f5c451", "#e11d48", "#38bdf8", "#22c55e"];
+                  let offset = 0;
+                  const radius = 38;
+                  const circ = 2 * Math.PI * radius;
+
+                  return (
+                    <div style={{ display: "grid", gap: "16px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "18px", padding: "10px 12px", borderRadius: "14px", background: "rgba(9,12,20,0.6)", border: "1px solid var(--color-border-subtle)" }}>
+                        <svg width="92" height="92" viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
+                          <circle cx="50" cy="50" r={radius} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="10" />
+                          {topGamesSeries.map((g, idx) => {
+                            const frac = g.revenue / totalTopRev;
+                            const dash = frac * circ;
+                            const curOffset = offset;
+                            offset += dash;
+                            return (
+                              <circle
+                                key={g.name}
+                                cx="50"
+                                cy="50"
+                                r={radius}
+                                fill="none"
+                                stroke={colors[idx % colors.length]}
+                                strokeWidth="10"
+                                strokeDasharray={`${dash} ${circ}`}
+                                strokeDashoffset={-curOffset}
+                                strokeLinecap="round"
+                                transform="rotate(-90 50 50)"
+                              />
+                            );
+                          })}
+                          <text x="50" y="48" textAnchor="middle" fontSize="13" fontWeight="900" fill="#f8fafc">
+                            ${totalTopRev.toFixed(2)}
+                          </text>
+                          <text x="50" y="62" textAnchor="middle" fontSize="8" fontWeight="700" fill="#94a3b8">
+                            TOTAL
+                          </text>
+                        </svg>
+
+                        <div style={{ display: "grid", gap: "6px", flex: 1, minWidth: 0 }}>
+                          {topGamesSeries.map((g, idx) => (
+                            <div key={g.name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "0.8rem" }}>
+                              <span style={{ display: "flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
+                                <span style={{ width: 8, height: 8, borderRadius: 999, background: colors[idx % colors.length], flexShrink: 0 }} />
+                                <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 700 }}>{g.name}</span>
+                              </span>
+                              <span style={{ color: "var(--color-cinema-gold)", fontWeight: 800, flexShrink: 0 }}>
+                                {Math.round((g.revenue / totalTopRev) * 100)}%
+                              </span>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                    );
-                  });
+
+                      <div style={{ display: "grid", gap: "12px" }}>
+                        {topGamesSeries.map((g, idx) => {
+                          const maxGameRev = Math.max(...topGamesSeries.map((x) => x.revenue), 0.01);
+                          const pct = Math.round((g.revenue / maxGameRev) * 100);
+                          return (
+                            <div key={g.name}>
+                              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", marginBottom: "5px" }}>
+                                <span style={{ fontWeight: 700 }}>#{idx + 1} {g.name}</span>
+                                <span style={{ color: "var(--color-cinema-gold)", fontWeight: 800 }}>
+                                  ${g.revenue.toFixed(2)} ({g.count})
+                                </span>
+                              </div>
+                              <div style={{ height: 7, borderRadius: 999, background: "rgba(255,255,255,0.06)", overflow: "hidden" }}>
+                                <div
+                                  style={{
+                                    width: `${pct}%`,
+                                    height: "100%",
+                                    borderRadius: 999,
+                                    background: colors[idx % colors.length],
+                                    transition: "width 0.35s ease",
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
                 })()}
               </div>
             </div>
@@ -659,11 +870,13 @@ export function AdminPage() {
               </div>
               <select
                 className="field-input"
+                aria-label="Filter order status"
                 style={{ width: "auto", minWidth: "160px" }}
                 value={orderStatus}
                 onChange={(e) => setOrderStatus(e.target.value)}
               >
                 <option value="all">All Statuses</option>
+                <option value="paid">Paid</option>
                 <option value="completed">Completed</option>
                 <option value="pending_payment">Pending Payment</option>
                 <option value="pending_fulfillment">Pending Fulfillment</option>
@@ -672,62 +885,52 @@ export function AdminPage() {
             </div>
 
             <div style={{ overflowX: "auto" }}>
-              <table className="adminTable">
+              <table className="adminTable adminOrdersTable">
                 <thead>
                   <tr>
                     <th>Order ID</th>
                     <th>Game &amp; Package</th>
                     <th>Player ID</th>
                     <th>Total</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th>Cost</th>
+                    <th>Profit</th>
+                    <th>Payment</th>
+                    <th>Delivery</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading && !dash ? (
-                    <tr><td colSpan={6}>Loading orders...</td></tr>
+                    <tr><td colSpan={8}>Loading orders...</td></tr>
                   ) : filteredOrders.length === 0 ? (
-                    <tr><td colSpan={6} style={{ color: "var(--color-muted-text)" }}>No orders found.</td></tr>
+                    <tr><td colSpan={8} style={{ color: "var(--color-muted-text)" }}>No orders found.</td></tr>
                   ) : (
-                    filteredOrders.map((o) => (
-                      <tr key={o.orderId}>
-                        <td style={{ fontWeight: 700 }}>{o.orderId}</td>
-                        <td>
-                          <div>{o.gameName}</div>
-                          <small style={{ color: "var(--color-muted-text)" }}>{o.packageName}</small>
-                        </td>
-                        <td>{o.userId}</td>
-                        <td style={{ fontWeight: 800, color: "var(--color-cinema-gold)" }}>${o.totalUsd.toFixed(2)}</td>
-                        <td>
-                          <span className="pill-badge" style={{ textTransform: "capitalize" }}>
-                            {o.status.replaceAll("_", " ")}
-                          </span>
-                          {o.fulfillmentIssue && (
-                            <div>{o.fulfillmentIssue.replaceAll("_", " ")}</div>
-                          )}
-                          {o.paymentIssue && <div>{o.paymentIssue.replaceAll("_", " ")}</div>}
-                        </td>
-                        <td>
-                          {o.managedByWebBuilder && o.status === "pending_payment" && o.paymentProvider !== "khqrpay" ? (
-                            <button type="button" className="btn btn-gold" onClick={() => confirmBankPayment(o)}>
-                              Record verified payment
-                            </button>
-                          ) : !o.managedByWebBuilder && o.status !== "completed" ? (
-                            <button
-                              type="button"
-                              className="btn btn-gold"
-                              style={{ padding: "6px 10px", fontSize: "0.78rem" }}
-                              onClick={() => updateOrderStatus(o.orderId, "completed")}
-                            >
-                              <CheckCircle2 size={14} />
-                              <span>Deliver</span>
-                            </button>
-                          ) : o.status === "completed" ? (
-                            <span style={{ color: "#86efac", fontWeight: 700, fontSize: "0.82rem" }}>Delivered</span>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))
+                    filteredOrders.map((o) => {
+                      const payment = paymentStatus(o);
+                      const delivery = deliveryStatus(o);
+                      const costUsd = o.supplierCostUsd ?? Number((o.totalUsd * 0.86).toFixed(2));
+                      const profitUsd = o.profitUsd ?? Number((o.totalUsd - costUsd).toFixed(2));
+                      return (
+                        <tr key={o.orderId}>
+                          <td data-label="Order ID"><Link className="adminOrderId" to={`/receipt?orderId=${encodeURIComponent(o.orderId)}`}>{o.orderId}</Link></td>
+                          <td data-label="Game & Package">
+                            <div>{o.gameName}</div>
+                            <small style={{ color: "var(--color-muted-text)" }}>{o.packageName}</small>
+                          </td>
+                          <td data-label="Player ID">{o.userId}{o.zoneId && <small className="adminOrderNote">Zone {o.zoneId}</small>}</td>
+                          <td data-label="Total" style={{ fontWeight: 800, color: "var(--color-cinema-gold)" }}>${o.totalUsd.toFixed(2)}</td>
+                          <td data-label="Cost" style={{ fontWeight: 700, color: "#cbd5e1" }}>${costUsd.toFixed(2)}</td>
+                          <td data-label="Profit" style={{ fontWeight: 800, color: profitUsd >= 0 ? "#86efac" : "#fda4af" }}>
+                            {profitUsd >= 0 ? `+$${profitUsd.toFixed(2)}` : `-$${Math.abs(profitUsd).toFixed(2)}`}
+                          </td>
+                          <td data-label="Payment">
+                            <span className="adminOrderBadge" data-tone={payment.tone}>{payment.label}</span>
+                          </td>
+                          <td data-label="Delivery">
+                            <span className="adminOrderBadge" data-tone={delivery.tone}>{delivery.label}</span>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -746,6 +949,18 @@ export function AdminPage() {
                   {dash ? `$${dash.stats.totalRevenueUsd.toFixed(2)}` : "—"}
                 </div>
               </div>
+              <div className="cinema-panel" style={{ padding: "16px", background: "rgba(9,12,20,0.7)" }}>
+                <div style={{ fontSize: "0.8rem", color: "var(--color-muted-text)" }}>Total cost price</div>
+                <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#cbd5e1" }}>
+                  {dash ? `$${(dash.stats.totalCostUsd ?? dash.stats.totalRevenueUsd * 0.86).toFixed(2)}` : "—"}
+                </div>
+              </div>
+              <div className="cinema-panel" style={{ padding: "16px", background: "rgba(9,12,20,0.7)" }}>
+                <div style={{ fontSize: "0.8rem", color: "var(--color-muted-text)" }}>Net profit</div>
+                <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#86efac" }}>
+                  {dash ? `$${(dash.stats.totalProfitUsd ?? dash.stats.totalRevenueUsd * 0.14).toFixed(2)}` : "—"}
+                </div>
+              </div>
               <SupplierBalanceCard name="WebBuilder Supplier" supplier="webbuilder" live={liveSync} />
               <SupplierBalanceCard name="G2Bulk Supplier" supplier="g2bulk" live={liveSync} />
             </div>
@@ -757,31 +972,71 @@ export function AdminPage() {
           <section className="cinema-panel" style={{ padding: "20px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Games Catalog ({dash?.games.length || 0})</h2>
-              <button type="button" className="btn btn-gold" onClick={() => setGameModal(true)}>
-                <Plus size={16} />
-                <span>Add Game</span>
-              </button>
             </div>
             <div style={{ overflowX: "auto" }}>
               <table className="adminTable">
                 <thead>
                   <tr>
+                    <th>Icon</th>
                     <th>Name</th>
                     <th>Category</th>
                     <th>Currency</th>
                     <th>Packages</th>
-                    <th>Min Price</th>
                     <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(dash?.games || []).map((g) => (
                     <tr key={g.slug}>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          {g.imageUrl ? (
+                            <img
+                              src={g.imageUrl}
+                              alt={g.name}
+                              style={{ width: 34, height: 34, borderRadius: "8px", objectFit: "cover", border: "1px solid rgba(255,255,255,0.12)", flexShrink: 0 }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: 34,
+                                height: 34,
+                                borderRadius: "8px",
+                                display: "grid",
+                                placeItems: "center",
+                                background: "rgba(255,255,255,0.05)",
+                                border: "1px solid rgba(255,255,255,0.1)",
+                                color: "var(--color-muted-text)",
+                                flexShrink: 0,
+                              }}
+                            >
+                              <Gamepad2 size={15} />
+                            </div>
+                          )}
+                          <label
+                            className="btn btn-ghost"
+                            style={{ padding: "5px 9px", fontSize: "0.75rem", cursor: uploadingGameSlug === g.slug ? "wait" : "pointer", whiteSpace: "nowrap" }}
+                          >
+                            <Upload size={13} />
+                            <span>{uploadingGameSlug === g.slug ? "Uploading..." : "Upload"}</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              hidden
+                              disabled={uploadingGameSlug === g.slug}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (file) handleGameIconUpload(g, file);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </td>
                       <td style={{ fontWeight: 700 }}>{g.name}</td>
                       <td>{g.category}</td>
                       <td>{g.currencyLabel}</td>
                       <td>{g.packageCount}</td>
-                      <td style={{ color: "var(--color-cinema-gold)", fontWeight: 700 }}>${g.lowestPrice.toFixed(2)}</td>
                       <td>
                         <button
                           type="button"
@@ -801,39 +1056,102 @@ export function AdminPage() {
         ) : null}
 
         {/* TAB 4: PACKAGES */}
-        {activeTab === "packages" ? (
-          <section className="cinema-panel" style={{ padding: "20px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <h2 style={{ margin: 0, fontSize: "1.15rem" }}>Packages Manager</h2>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <button type="button" className="btn btn-ghost" onClick={guessG2BulkPackages} disabled={syncingG2Bulk}>
-                  <RefreshCw size={16} className={syncingG2Bulk ? "spin" : ""} />
-                  <span>{syncingG2Bulk ? "Checking G2Bulk…" : "Guess G2Bulk packages"}</span>
-                </button>
-                <button type="button" className="btn btn-gold" onClick={() => setPkgModal(true)}>
-                  <Plus size={16} />
-                  <span>Add Package</span>
+        {activeTab === "packages" && (
+          <section className="packagesManager" aria-labelledby="packages-title">
+            <header className="packagesManagerHeader">
+              <div className="packagesManagerTitle">
+                <span className="packagesManagerIcon"><Boxes size={21} aria-hidden="true" /></span>
+                <div>
+                  <h2 id="packages-title">Packages Manager</h2>
+                  {dash && <p>{dash.packages.length} packages in the storefront catalog</p>}
+                </div>
+              </div>
+              <div className="packagesManagerActions">
+                {(["g2bulk", "webbuilder"] as const).map((supplier) => {
+                  const name = supplier === "g2bulk" ? "G2Bulk" : "WebBuilder";
+                  return (
+                    <button key={supplier} type="button" className="btn btn-ghost" onClick={() => void syncCatalog(supplier)}
+                      disabled={syncingSupplier !== null} title="Update packages and set prices to supplier cost plus $0.10">
+                      <RefreshCw size={15} aria-hidden="true" className={syncingSupplier === supplier ? "spin" : ""} />
+                      {syncingSupplier === supplier ? `Syncing ${name}?` : `Sync ${name}`}
+                    </button>
+                  );
+                })}
+                <button type="button" className="btn btn-gold" onClick={() => { setPkgGameSlug(catalogGame); setPkgModal(true); }}>
+                  <Plus size={16} aria-hidden="true" /> Add Package
                 </button>
               </div>
+            </header>
+
+            <div className="packagesManagerFilters">
+              <label className="packagesManagerSearch">
+                <span>Search</span>
+                <span className="packagesManagerSearchField">
+                  <Search size={16} aria-hidden="true" />
+                  <input className="field-input" type="search" placeholder="Package or game name" value={catalogSearch}
+                    onChange={(event) => { setCatalogSearch(event.target.value); setCatalogPage(1); }} />
+                </span>
+              </label>
+              <label>Game
+                <select className="field-input" value={catalogGame} onChange={(event) => {
+                  setCatalogGame(event.target.value); setCatalogPage(1);
+                }}>
+                  <option value="">All games</option>
+                  {dash?.games.map(({ slug, name }) => <option key={slug} value={slug}>{name}</option>)}
+                </select>
+              </label>
+              <label>Storefront catalog
+                <select className="field-input" value={catalogFilter} onChange={(event) => {
+                  setCatalogFilter(event.target.value); setCatalogPage(1);
+                }}>
+                  <option value="">All catalogs</option>
+                  {catalogOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
             </div>
-            {!dash?.packages.length ? <p>{dash ? "No packages yet." : "Loading packages…"}</p> : (
-              <div style={{ overflowX: "auto" }}>
-                <table className="adminTable">
-                  <thead><tr><th>Package</th><th>Game</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
-                  <tbody>{dash.packages.map((pkg) => (
-                    <tr key={pkg._id}>
-                      <td>{pkg.name}</td><td>{dash.games.find((game) => game.slug === pkg.gameSlug)?.name ?? pkg.gameSlug}</td>
-                      <td>${pkg.priceUsd.toFixed(2)}</td>
-                      <td>{pkg.active === false ? "Hidden" : pkg.inStock === false ? "Out of stock" : "Active"}</td>
-                      <td><button type="button" className="btn btn-ghost" aria-label={`Edit ${pkg.name}`}
-                        onClick={() => setEditingPackageId(pkg._id)}>Edit</button></td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            )}
+
+            {!dash ? <p className="packagesManagerEmpty" role="status">{loading ? "Loading packages?" : "Packages are unavailable."}</p> :
+              visiblePackages.length === 0 ? <p className="packagesManagerEmpty">
+                {dash.packages.length ? "No packages match these filters." : "No packages yet."}
+              </p> : (
+                <>
+                  <div className="packagesManagerColumns" aria-hidden="true">
+                    <span>Package / Game</span><span>Catalog</span><span>Price</span><span>Status</span><span></span>
+                  </div>
+                  <ul className="packagesManagerList" aria-label="Storefront packages">
+                    {visiblePackages.map((pkg) => {
+                      const status = packageStatus(pkg);
+                      return (
+                        <li key={pkg._id} className="packagesManagerRow">
+                          <div className="packagesManagerName">
+                            <strong>{pkg.name}</strong>
+                            <small>{gameNames.get(pkg.gameSlug) ?? pkg.gameSlug}</small>
+                          </div>
+                          <span className="packagesManagerCategory">{catalogGroup(pkg.packageCategory).label}</span>
+                          <strong className="packagesManagerPrice">${pkg.priceUsd.toFixed(2)}</strong>
+                          <span className="packagesManagerStatus">
+                            <span className="adminOrderBadge" data-tone={status.tone}>{status.label}</span>
+                          </span>
+                          <button type="button" className="btn btn-ghost packagesManagerEdit" aria-label={`Edit ${pkg.name}`}
+                            onClick={() => setEditingPackageId(pkg._id)}>Edit</button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <footer className="packagesManagerFooter">
+                    <span aria-live="polite">{catalogOffset + 1}?{catalogOffset + visiblePackages.length} of {catalogPackages.length} packages</span>
+                    {catalogPageCount > 1 && <nav aria-label="Package pages">
+                      <button type="button" className="btn btn-ghost" aria-label="Previous package page" disabled={currentCatalogPage === 1}
+                        onClick={() => setCatalogPage(currentCatalogPage - 1)}><ChevronLeft size={17} aria-hidden="true" /></button>
+                      <span>{currentCatalogPage} / {catalogPageCount}</span>
+                      <button type="button" className="btn btn-ghost" aria-label="Next package page" disabled={currentCatalogPage === catalogPageCount}
+                        onClick={() => setCatalogPage(currentCatalogPage + 1)}><ChevronRight size={17} aria-hidden="true" /></button>
+                    </nav>}
+                  </footer>
+                </>
+              )}
           </section>
-        ) : null}
+        )}
 
         {editingPackageId && (
           <PackageEditor key={editingPackageId} id={editingPackageId} onClose={() => setEditingPackageId(null)}
@@ -1104,37 +1422,6 @@ export function AdminPage() {
         {activeTab === "settings" && dash?.canManageAdmins && <AdminSecuritySettings />}
       </main>
 
-      {/* Add Game Modal */}
-      {gameModal ? (
-        <div className="modal-backdrop" onClick={() => setGameModal(false)}>
-          <form className="modal-card" onClick={(e) => e.stopPropagation()} onSubmit={handleCreateGame} style={{ display: "grid", gap: "12px" }}>
-            <h3 style={{ margin: 0 }}>Add New Game</h3>
-            <div>
-              <label className="field-label">Game Name</label>
-              <input className="field-input" required value={newGameName} onChange={(e) => setNewGameName(e.target.value)} />
-            </div>
-            <div>
-              <label className="field-label">Slug</label>
-              <input className="field-input" placeholder="auto-generated" value={newGameSlug} onChange={(e) => setNewGameSlug(e.target.value)} />
-            </div>
-            <div className="formRowTwoCol">
-              <div>
-                <label className="field-label">Category</label>
-                <input className="field-input" value={newGameCategory} onChange={(e) => setNewGameCategory(e.target.value)} />
-              </div>
-              <div>
-                <label className="field-label">Currency</label>
-                <input className="field-input" value={newGameCurrency} onChange={(e) => setNewGameCurrency(e.target.value)} />
-              </div>
-            </div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-              <button type="button" className="btn btn-ghost" onClick={() => setGameModal(false)}>Cancel</button>
-              <button type="submit" className="btn btn-gold">Create Game</button>
-            </div>
-          </form>
-        </div>
-      ) : null}
-
       {/* Add Package Modal */}
       {pkgModal ? (
         <div className="modal-backdrop" onClick={() => setPkgModal(false)}>
@@ -1142,7 +1429,7 @@ export function AdminPage() {
             <h3 style={{ margin: 0 }}>Add New Package</h3>
             <div>
               <label className="field-label">Game</label>
-              <select className="field-input" value={pkgGameSlug || dash?.games[0]?.slug || ""} onChange={(e) => setPkgGameSlug(e.target.value)}>
+              <select className="field-input" value={pkgGameSlug || catalogGame || dash?.games[0]?.slug || ""} onChange={(e) => setPkgGameSlug(e.target.value)}>
                 {(dash?.games || []).map((g) => (
                   <option key={g.slug} value={g.slug}>{g.name}</option>
                 ))}
@@ -1162,6 +1449,12 @@ export function AdminPage() {
                 <input type="number" step="0.01" className="field-input" required value={pkgPrice} onChange={(e) => setPkgPrice(e.target.value)} />
               </div>
             </div>
+            <label>
+              <span className="field-label">Storefront catalog</span>
+              <select className="field-input" value={pkgCategory} onChange={(event) => setPkgCategory(event.target.value)}>
+                {catalogOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
               <button type="button" className="btn btn-ghost" onClick={() => setPkgModal(false)}>Cancel</button>
               <button type="submit" className="btn btn-gold">Save Package</button>

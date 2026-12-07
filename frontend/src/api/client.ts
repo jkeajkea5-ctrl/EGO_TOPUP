@@ -69,6 +69,8 @@ export interface OrderRecord {
   basePriceUsd: number;
   discountUsd: number;
   totalUsd: number;
+  supplierCostUsd?: number;
+  profitUsd?: number;
   status: string;
   khqrString?: string;
   paymentProvider?: "khqrpay";
@@ -87,6 +89,10 @@ export interface OrderRecord {
   paidAt?: string;
   deliveredAt?: string;
   managedByWebBuilder?: boolean;
+  supplierProvider?: "webbuilder" | "g2bulk";
+  supplierStatus?: string;
+  g2bulkOrderId?: number;
+  deliverySource?: "webhook";
   webbuilderOrderId?: string | number;
   webbuilderStatus?: string;
   fulfillmentIssue?: string;
@@ -124,10 +130,17 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, { credentials: "include", ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || data.message || `Request failed (${res.status})`);
+    const issueText = Array.isArray(data.issues)
+      ? data.issues.map((issue: { path?: unknown; message?: unknown }) => {
+          const path = Array.isArray(issue.path) ? issue.path.join(".") : "request";
+          return `${path}: ${String(issue.message || "invalid")}`;
+        }).join("; ")
+      : "";
+    const detail = data.detail || data.message || `Request failed (${res.status})`;
+    throw new Error(issueText ? `${detail} (${issueText})` : detail);
   }
   return data as T;
 }

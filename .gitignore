@@ -4,13 +4,6 @@
 **/.env
 **/.env.*
 !**/.env.example
-.venv/
-.python-version.local
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
 node_modules/
 **/node_modules/
 .next/
@@ -22,7 +15,7 @@ coverage/
 .vercel/
 *.tsbuildinfo
 *.log
-backend-webbuilder/uploads/
+server-next/uploads/
 .claude/
 
 .vercel

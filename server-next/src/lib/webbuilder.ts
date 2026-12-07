@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getCached, setCached } from "./cache";
 import { getDb } from "./db";
+import { appendTransactionLog, auditHash } from "./transaction-log";
 
 const MAX_BODY_BYTES = 32 * 1024;
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9._:-]{8,100}$/;
@@ -101,6 +102,8 @@ async function wbRequest(
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const startedAt = Date.now();
+    const requestHash = auditHash(`${method}\n${path}\n${rawBody || ""}`);
     try {
       const resp = await fetch(`${baseUrl}${path}`, {
         method,
@@ -116,6 +119,9 @@ async function wbRequest(
       clearTimeout(timer);
 
       const text = await resp.text();
+      await appendTransactionLog({ kind: "supplier_api", provider: "webbuilder", action: `${method} ${path}`,
+        outcome: resp.ok ? "response" : "http_error", httpStatus: resp.status, requestHash,
+        responseHash: auditHash(text), metadata: { attempt, durationMs: Date.now() - startedAt } });
       let parsed: unknown = {};
       try {
         parsed = text ? JSON.parse(text) : {};
@@ -144,6 +150,8 @@ async function wbRequest(
     } catch (e) {
       clearTimeout(timer);
       if (e instanceof WebBuilderError) throw e;
+      await appendTransactionLog({ kind: "supplier_api", provider: "webbuilder", action: `${method} ${path}`,
+        outcome: "network_error", requestHash, metadata: { attempt, durationMs: Date.now() - startedAt } }).catch(() => undefined);
       const msg = redactSecret(e instanceof Error ? e.message : String(e), apiKey);
       const err = new WebBuilderError(`Network/timeout error: ${msg}`, undefined, true, msg);
       if (attempt >= maxAttempts) throw err;
@@ -164,8 +172,12 @@ export async function getSupplierBalance(force = false): Promise<Record<string, 
   try {
     const { data } = await wbRequest("GET", "/balance");
     const d = data as Record<string, number | string>;
-    const availableCents = Number(d.available_cents || 0);
-    const reservedCents = Number(d.reserved_cents || 0);
+    const availableCents = d?.available_cents;
+    const reservedCents = d?.reserved_cents;
+    if (typeof availableCents !== "number" || !Number.isSafeInteger(availableCents) || availableCents < 0 ||
+        typeof reservedCents !== "number" || !Number.isSafeInteger(reservedCents) || reservedCents < 0) {
+      return { connected: false, reason: "invalid_response" };
+    }
     const result = {
       connected: true,
       provider: "WebBuilderService",
@@ -175,23 +187,17 @@ export async function getSupplierBalance(force = false): Promise<Record<string, 
       reservedUsd: Number((reservedCents / 100).toFixed(2)),
       currency: String(d.currency || "USD"),
     };
-    setCached("wb:balance", result, 30_000);
+    setCached("wb:balance", result, 15_000);
     return result;
   } catch (err) {
     const we = err as WebBuilderError;
-    return { connected: false, statusCode: we.statusCode, error: we.detail };
+    const reason = we.statusCode === 401 ? "invalid_credentials" : we.statusCode === 403 ? "forbidden" :
+      we.statusCode === 429 ? "rate_limited" : "unavailable";
+    return { connected: false, reason };
   }
 }
 
-export async function syncSupplierProducts(force = false): Promise<Record<string, unknown>> {
-  const db = await getDb();
-  const meta = await db.collection("supplier_meta").findOne({ key: "products_sync" });
-  const nowTs = Math.floor(Date.now() / 1000);
-  if (!force && meta && nowTs - Number(meta.syncedAtTs || 0) < 3600) {
-    const count = await db.collection("supplier_products").countDocuments({});
-    return { synced: false, cached: true, count, syncedAtTs: meta.syncedAtTs };
-  }
-
+export async function fetchWebBuilderProducts() {
   const { data } = await wbRequest("GET", "/products");
   const envelope = data as Record<string, unknown>;
   const products = Array.isArray(data)
@@ -201,21 +207,51 @@ export async function syncSupplierProducts(force = false): Promise<Record<string
       : Array.isArray(envelope.products)
         ? envelope.products as Record<string, unknown>[]
         : [];
+  if (!products.length || products.some((p) => !p ||
+      !(typeof p.id === "string" && p.id.trim() || typeof p.id === "number" && Number.isSafeInteger(p.id)) ||
+      typeof p.name !== "string" || !p.name.trim() || typeof p.currency !== "string" ||
+      typeof p.price_cents !== "number" || !Number.isSafeInteger(p.price_cents) || p.price_cents < 0 ||
+      typeof (p.orderable ?? p.is_orderable) !== "boolean") ||
+      new Set(products.map((p) => p.id)).size !== products.length) {
+    throw new WebBuilderError("Invalid or empty WebBuilder catalog");
+  }
+  return products;
+}
+
+export async function syncSupplierProducts(force = false, snapshot?: Record<string, unknown>[]): Promise<Record<string, unknown>> {
+  const db = await getDb();
+  const meta = await db.collection("supplier_meta").findOne({ key: "products_sync" });
+  const nowTs = Math.floor(Date.now() / 1000);
+  if (!force && meta && nowTs - Number(meta.syncedAtTs || 0) < 3600) {
+    return { synced: false, cached: true, count: meta.count, syncedAtTs: meta.syncedAtTs };
+  }
+  const products = snapshot ?? await fetchWebBuilderProducts();
   const nowIso = new Date().toISOString();
 
   for (const p of products) {
     await db.collection("supplier_products").updateOne(
       { id: p.id },
-      { $set: { ...p, syncedAt: nowIso, syncedAtTs: nowTs } },
+      { $set: { ...p, orderable: p.orderable ?? p.is_orderable, syncedAt: nowIso, syncedAtTs: nowTs } },
       { upsert: true }
     );
   }
+  await db.collection("supplier_products").updateMany(
+    { id: { $nin: products.map((p) => p.id) }, syncedAt: { $lt: nowIso } },
+    { $set: { orderable: false } },
+  );
   await db.collection("supplier_meta").updateOne(
     { key: "products_sync" },
     { $set: { key: "products_sync", syncedAt: nowIso, syncedAtTs: nowTs, count: products.length } },
     { upsert: true }
   );
   return { synced: true, cached: false, count: products.length, syncedAtTs: nowTs };
+}
+
+export async function getSupplierOrderStatus(id: string): Promise<string> {
+  const { data } = await wbRequest("GET", "/orders/" + encodeURIComponent(id));
+  const status = (data as Record<string, unknown>).status;
+  if (typeof status !== "string") throw new WebBuilderError("Invalid order status");
+  return status;
 }
 
 export async function dispatchOrderToSupplier(

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { CheckCircle2, Clock, Printer, ReceiptText } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
 import { apiFetch, type OrderRecord } from "../api/client";
 import { KhqrPaymentSheet } from "../components/KhqrPaymentSheet";
+import "../styles/receipt.css";
 
 export function ReceiptPage({ overStorefront = false }: { overStorefront?: boolean }) {
   const [params] = useSearchParams();
@@ -126,75 +127,62 @@ export function ReceiptPage({ overStorefront = false }: { overStorefront?: boole
   }
 
   const isCompleted = order.status === "completed";
+  const isPaid = Boolean(order.paidAt) || order.payment?.status === "Paid";
+  const needsAttention = ["failed", "cancelled", "manual_review"].includes(order.status);
+  const StatusIcon = isCompleted ? CheckCircle2 : needsAttention ? AlertCircle : Clock;
+  const status = isCompleted ? "Delivered" : order.status.replaceAll("_", " ");
+  const timestamp = new Date(order.createdAt);
+  const createdAt = Number.isFinite(timestamp.getTime())
+    ? new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "medium",
+      }).format(timestamp)
+    : "Unavailable";
+  const details = [
+    ["Order ID", order.orderId],
+    ["Game", order.gameName],
+    ["Package", order.packageName],
+    ["Player ID", order.zoneId ? `${order.userId} (${order.zoneId})` : order.userId],
+    ["Nickname", order.nickname || "?"],
+    ["Created At", createdAt],
+  ];
 
   return (
-    <div className="container" style={{ paddingTop: "32px", paddingBottom: "64px", maxWidth: "660px" }}>
-      <div className="cinema-panel cinema-panel-glow" style={{ padding: "28px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <ReceiptText size={22} color="var(--color-cinema-gold)" />
-            <h1 style={{ margin: 0, fontSize: "1.35rem" }}>Order Receipt</h1>
-          </div>
-          <span
-            className="pill-badge"
-            style={{
-              background: isCompleted ? "rgba(34,197,94,0.16)" : "rgba(245,196,81,0.16)",
-              color: isCompleted ? "var(--color-cinema-emerald)" : "var(--color-cinema-gold)",
-              borderColor: isCompleted ? "rgba(34,197,94,0.35)" : "rgba(245,196,81,0.35)",
-            }}
-          >
-            {isCompleted ? <CheckCircle2 size={14} /> : <Clock size={14} />}
-            <span style={{ textTransform: "uppercase" }}>{order.status.replaceAll("_", " ")}</span>
+    <div className="receiptPage">
+      <article className="receiptCard" aria-labelledby="receipt-title">
+        <header className="receiptHeader">
+          <img className="receiptLogo" src="/branding/ego-logo.png" alt="EGO TOPUP" width={76} height={76} />
+          <h1 id="receipt-title">Order Receipt</h1>
+          <span className="receiptStatus" data-tone={isCompleted ? "success" : needsAttention ? "attention" : "pending"}>
+            <StatusIcon size={15} aria-hidden="true" /> {status}
           </span>
+        </header>
+
+        <div className="receiptAmount">
+          <span>{isPaid ? "Total Paid" : "Amount Due"}</span>
+          <strong>{order.totalUsd.toLocaleString("en-US", { style: "currency", currency: "USD" })}</strong>
+          {order.discountUsd > 0 && <small>Includes a ${order.discountUsd.toLocaleString("en-US", { style: "currency", currency: "USD" })} discount</small>}
         </div>
 
-        <div
-          style={{
-            display: "grid",
-            gap: "12px",
-            padding: "18px",
-            borderRadius: "16px",
-            background: "var(--color-panel-soft)",
-            border: "1px solid var(--color-border-subtle)",
-            marginBottom: "20px",
-          }}
-        >
-          {[
-            ["Order ID", order.orderId],
-            ["Game", order.gameName],
-            ["Package", order.packageName],
-            ["Player ID", order.zoneId ? `${order.userId} (${order.zoneId})` : order.userId],
-            ["Nickname", order.nickname],
-            ["Region", order.region || "—"],
-            ["Payment Method", order.paymentMethod.toUpperCase()],
-            ["Discount", order.discountUsd > 0 ? `-$${order.discountUsd.toFixed(2)} (${order.promoCode})` : "$0.00"],
-            [order.paidAt ? "Total Paid" : "Amount Due", `$${order.totalUsd.toFixed(2)}`],
-            ["Created At", new Date(order.createdAt).toLocaleString()],
-          ].map(([k, v]) => (
-            <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "0.92rem" }}>
-              <span style={{ color: "var(--color-muted-text)" }}>{k}</span>
-              <span style={{ fontWeight: 700, textAlign: "right" }}>{v}</span>
+        <dl className="receiptDetails">
+          {details.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
             </div>
           ))}
-        </div>
+        </dl>
 
-        {error && <p role="status">Connection interrupted. Retrying the order status.</p>}
+        {error && <p className="receiptMessage" role="status">Connection interrupted. Retrying the order status.</p>}
         {order.status === "pending_payment" && (
-          <>
-            {order.khqrString && <QRCodeSVG value={order.khqrString} size={200} />}
+          <div className="receiptPayment">
+            {order.khqrString && <div className="receiptQr"><QRCodeSVG value={order.khqrString} size={200} /></div>}
             <p>After paying, send your order ID and bank transaction reference to <Link to="/contact">support</Link>.</p>
-          </>
+          </div>
         )}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "12px" }}>
-          <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
-            <Printer size={16} />
-            <span>Print Receipt</span>
-          </button>
-          <Link to={`/games/${order.gameSlug}`} className="btn btn-gold">
-            Top Up Again
-          </Link>
-        </div>
-      </div>
+        <footer className="receiptActions">
+          <Link to={`/games/${encodeURIComponent(order.gameSlug)}`} className="btn btn-gold">Top Up Again</Link>
+        </footer>
+      </article>
     </div>
   );
 }

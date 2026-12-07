@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { z } from "zod";
 
 const ALLOWED: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -12,16 +14,24 @@ const ALLOWED: Record<string, string> = {
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
+  const limited = await enforceRateLimit(req, "admin-banner-upload", { requests: 10, window: "1 m" });
+  if (limited) return limited;
   const user = await getUserFromRequest(req);
   if (!user || user.role !== "admin") {
     return NextResponse.json({ detail: "Admin privileges required" }, { status: user ? 403 : 401 });
   }
 
-  const formData = await req.formData();
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
+  const contentLength = Number(req.headers.get("content-length") || 0);
+  if (contentLength > MAX_BYTES + 64 * 1024) return NextResponse.json({ detail: "Image must be under 5 MB" }, { status: 413 });
+  const formData = await req.formData().catch(() => null);
+  if (!formData || [...formData.keys()].some((key) => key !== "file") || formData.getAll("file").length !== 1) {
+    return NextResponse.json({ detail: "Invalid file upload" }, { status: 400 });
+  }
+  const parsed = z.object({ file: z.instanceof(File) }).strict().safeParse({ file: formData.get("file") });
+  if (!parsed.success) {
     return NextResponse.json({ detail: "Missing file upload" }, { status: 400 });
   }
+  const file = parsed.data.file;
 
   const ext = ALLOWED[file.type];
   if (!ext) {
@@ -32,6 +42,10 @@ export async function POST(req: NextRequest) {
   if (buf.length > MAX_BYTES) {
     return NextResponse.json({ detail: "Image must be under 5 MB" }, { status: 400 });
   }
+  const matchesType = file.type === "image/jpeg" ? buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff
+    : file.type === "image/png" ? buf.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP";
+  if (!matchesType) return NextResponse.json({ detail: "Image content does not match its file type" }, { status: 400 });
 
   const uploadDir = path.join(process.cwd(), "uploads", "banners");
   await fs.mkdir(uploadDir, { recursive: true });

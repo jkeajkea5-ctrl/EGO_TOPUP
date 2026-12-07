@@ -1,0 +1,348 @@
+.adminShell {
+  --admin-accent: #f5c451;
+  --admin-accent-soft: rgba(245, 196, 81, 0.13);
+  min-width: 0;
+  overflow-x: clip;
+  background:
+    radial-gradient(ellipse 80% 45% at 85% 0%, rgba(245, 196, 81, 0.08), transparent 48%),
+    radial-gradient(ellipse 70% 40% at 10% 10%, rgba(225, 29, 72, 0.08), transparent 45%),
+    var(--color-global-bg);
+}
+
+.adminTopbar {
+  background: rgba(9, 12, 20, 0.92);
+  border-bottom: 1px solid rgba(245, 196, 81, 0.22);
+  backdrop-filter: blur(16px);
+}
+
+.adminTopbarInner {
+  min-height: 68px;
+  width: min(1520px, 100%);
+  gap: 14px;
+  padding-inline: clamp(12px, 2.2vw, 26px);
+}
+
+.adminBrandLogo {
+  width: 40px;
+  height: 40px;
+}
+.adminBrand strong {
+  letter-spacing: 0.07em;
+}
+.adminBrand small {
+  color: var(--admin-accent);
+}
+.adminDesktopTabs button.active {
+  color: var(--admin-accent);
+}
+.adminDesktopTabs button.active::after {
+  background: var(--admin-accent);
+}
+
+.adminMain {
+  width: min(1520px, 100%);
+  min-width: 0;
+  padding: clamp(14px, 2vw, 26px) clamp(12px, 2.2vw, 26px) 52px;
+  gap: 16px;
+}
+
+.adminMain > *,
+.adminMain section,
+.adminMain article,
+.adminMain .cinema-panel {
+  min-width: 0;
+}
+
+.adminMain .cinema-panel {
+  border-color: rgba(245, 196, 81, 0.16);
+  background: rgba(16, 20, 32, 0.92);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+
+.adminMain h2 {
+  overflow-wrap: anywhere;
+}
+.adminMain input,
+.adminMain select,
+.adminMain textarea {
+  max-width: 100%;
+}
+
+.adminSummaryCards {
+  gap: 14px;
+}
+.adminSummaryCards > article {
+  border-radius: 18px;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.adminSummaryCards > article:hover {
+  transform: translateY(-2px);
+  border-color: rgba(245, 196, 81, 0.38);
+}
+
+.adminChartsGrid {
+  grid-template-columns: minmax(0, 1.6fr) minmax(260px, 0.9fr);
+  gap: 14px;
+}
+
+.adminRangeToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+  padding: 2px 0;
+}
+.adminRangeToolbar > span {
+  margin-right: 4px;
+  color: var(--color-muted-text);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+.adminRangeToolbar button {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.adminRangeToolbar button:hover {
+  border-color: var(--admin-accent);
+  color: #ffffff;
+}
+.adminRangeToolbar button.active {
+  border-color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+}
+
+.adminMobileMenuBtn {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-color: rgba(245, 196, 81, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+}
+
+.adminMobileBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(4, 6, 12, 0.78);
+  backdrop-filter: blur(6px);
+}
+
+.adminMobileDrawer {
+  display: flex;
+  flex-direction: column;
+  width: min(350px, 88vw);
+  height: 100%;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-left: 1px solid rgba(245, 196, 81, 0.25);
+  background: #0d111c;
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.55);
+}
+
+.adminMobileDrawerHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.adminMobileDrawerLinks {
+  display: grid;
+  gap: 7px;
+  padding-top: 14px;
+}
+.adminMobileDrawerLinks .paymentChoice {
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 9px 12px;
+  text-align: left;
+  border-color: rgba(148, 163, 184, 0.16);
+  background: rgba(255, 255, 255, 0.03);
+}
+.adminMobileDrawerLinks .paymentChoice.selected {
+  border-color: var(--admin-accent);
+  background: var(--admin-accent-soft);
+}
+.adminMobileDrawerLinks .paymentChoice svg {
+  color: var(--admin-accent) !important;
+}
+.adminMobileDrawerFooter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-top: auto;
+  padding-top: 18px;
+}
+.adminMobileDrawerFooter .btn {
+  justify-content: center;
+  min-height: 42px;
+}
+
+.adminTable {
+  min-width: 640px;
+}
+.adminOrdersTable {
+  min-width: 960px;
+}
+.adminMain [style*="overflowX"] {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 1180px) {
+  .adminDesktopTabs {
+    display: none;
+  }
+  .adminMobileMenuBtn {
+    display: grid;
+  }
+  .adminTopbarInner {
+    min-height: 62px;
+  }
+  .adminSummaryCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adminChartsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .adminTopbarInner {
+    gap: 8px;
+  }
+  .adminBrand {
+    gap: 8px;
+  }
+  .adminBrandLogo {
+    width: 34px;
+    height: 34px;
+  }
+  .adminBrand > div {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .adminBrand strong {
+    font-size: 0.84rem;
+  }
+  .adminBrand small {
+    font-size: 0.64rem;
+  }
+  .adminTopbarInner > div:last-child {
+    gap: 6px !important;
+  }
+  .adminTopbarInner [data-admin-action] {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 7px !important;
+  }
+  .adminMain {
+    padding: 12px 12px 32px;
+    gap: 12px;
+  }
+  .adminSummaryCards {
+    gap: 10px;
+  }
+  .adminSummaryCards > article {
+    gap: 10px !important;
+    padding: 13px !important;
+  }
+  .adminSummaryCards > article .packageTypeIcon {
+    flex: 0 0 38px;
+    width: 38px !important;
+    height: 38px !important;
+  }
+  .adminSummaryCards > article .packageTypeIcon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .adminSummaryCards > article > div:nth-child(2) > div:nth-child(2) {
+    font-size: 1.2rem !important;
+  }
+  .adminChartsGrid {
+    gap: 12px;
+  }
+  .adminMain .cinema-panel {
+    border-radius: 16px;
+  }
+  .adminMain .orderToolbar {
+    align-items: stretch;
+  }
+  .adminMain .orderToolbar > * {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .adminMain .packagesManager {
+    border-radius: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .adminStorefrontShortcut {
+    display: none !important;
+  }
+  .adminSummaryCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adminMain section.cinema-panel {
+    padding: 14px !important;
+  }
+  .adminMain section.cinema-panel > h2 {
+    font-size: 1rem !important;
+  }
+  .adminMain .packagesManagerHeader,
+  .adminMain .packagesManagerFooter {
+    padding: 12px;
+  }
+  .adminMain .packagesManagerActions {
+    width: 100%;
+  }
+  .adminMain .packagesManagerActions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .adminMain .packagesManagerFilters {
+    gap: 8px;
+  }
+  .adminMain .packagesManagerFilters .field-input {
+    font-size: 0.84rem;
+  }
+  .adminMain .adminTable {
+    min-width: 560px;
+    font-size: 0.8rem;
+  }
+  .adminMobileDrawerFooter {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 400px) {
+  .adminBrand small {
+    display: none;
+  }
+  .adminSummaryCards {
+    grid-template-columns: 1fr;
+  }
+  .adminTopbarInner {
+    padding-inline: 10px;
+  }
+}

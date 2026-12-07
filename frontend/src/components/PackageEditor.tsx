@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Boxes, Upload, X } from "lucide-react";
 import { apiFetch } from "../api/client";
+import { catalogOptions } from "../api/packageCatalog";
 import "../styles/package-editor.css";
 
 interface PackageDetails {
@@ -15,12 +16,6 @@ interface PackageDetails {
   supplierCostCents: number | null;
   supplier: string | null;
 }
-
-const catalogOptions = [
-  { value: "best-selling", label: "Best Selling" },
-  { value: "pass", label: "Pass" },
-  { value: "diamonds", label: "Item Package" },
-];
 
 export function PackageEditor({ id, onClose, onSaved }: {
   id: string;
@@ -110,11 +105,11 @@ export function PackageEditor({ id, onClose, onSaved }: {
         <button type="button" className="packageEditorClose" aria-label="Close package editor" disabled={Boolean(busy)}
           onClick={onClose}><X size={20} aria-hidden="true" /></button>
       </header>
-      {!details ? <p role={error ? "alert" : "status"}>{error || "Loading package…"}</p> : (
+      {!details ? <p className="packageEditorStatus" role={error ? "alert" : "status"}>{error || "Loading package…"}</p> : (
         <form onSubmit={save} className="packageEditorForm">
           <div className="packageEditorPreview">
             <span className="packageEditorIcon">{icon}</span>
-            <div><strong>{details.name}</strong><p>{details.amountLabel}</p></div>
+            <div><strong>{details.name}</strong>{details.amountLabel !== details.name && <p>{details.amountLabel}</p>}</div>
           </div>
           <div className="packageEditorUpload">
             <div><strong>Package icon</strong><p>JPG, PNG or WebP · up to 5 MB</p></div>
@@ -135,7 +130,7 @@ export function PackageEditor({ id, onClose, onSaved }: {
             <label>Amount
               <input required maxLength={80} value={details.amountLabel} onChange={(e) => update("amountLabel", e.target.value)} />
             </label>
-            <label>Storefront category
+            <label>Storefront catalog
               <select value={details.packageCategory} onChange={(e) => update("packageCategory", e.target.value)}>
                 {!catalogOptions.some((option) => option.value === details.packageCategory) &&
                   <option value={details.packageCategory}>{details.packageCategory}</option>}
@@ -151,7 +146,7 @@ export function PackageEditor({ id, onClose, onSaved }: {
             <label>Selling price (USD)
               <input type="number" required min="0.01" max="10000" step="0.01" inputMode="decimal"
                 value={price} onChange={(e) => setPrice(e.target.value)} />
-              {margin !== null && <small className={margin < 0 ? "packageEditorError" : ""}>
+              {margin !== null && <small className={margin < 0 ? "packageEditorError" : "packageEditorMargin"}>
                 Margin before fees: {(margin / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}
               </small>}
             </label>

@@ -11,11 +11,14 @@ interface SupplierStatus {
 const REFRESH_MS = 15_000;
 const reasons: Record<string, string> = {
   invalid_credentials: "Check the supplier API key.",
-  access_denied: "Check the key’s IP restrictions.",
+  access_denied: "G2Bulk denied this server. Check the key’s IP restrictions.",
   forbidden: "Check the key’s permissions.",
   invalid_base_url: "Check the supplier URL on the backend.",
   not_configured: "API key is missing.",
   rate_limited: "The supplier is rate-limiting requests.",
+  invalid_response: "G2Bulk returned an unexpected balance response.",
+  unavailable: "Could not reach G2Bulk from the server. Check network access and the key’s IP allowlist.",
+  audit_unavailable: "Supplier responded, but the audit database is unavailable. Configure MONGODB_AUDIT_URI on the server.",
 };
 
 export function SupplierBalanceCard({ name, supplier, live }: {

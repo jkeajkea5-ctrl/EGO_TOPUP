@@ -14,6 +14,9 @@ export async function GET(
   context: { params: Promise<{ filename: string }> }
 ) {
   const { filename } = await context.params;
+  if (!/^banner-[a-f0-9]{10}\.(?:jpg|png|webp)$/i.test(filename)) {
+    return NextResponse.json({ detail: "Banner not found" }, { status: 404 });
+  }
   const safeName = path.basename(filename);
   const filePath = path.join(process.cwd(), "uploads", "banners", safeName);
   try {
@@ -22,7 +25,7 @@ export async function GET(
     return new NextResponse(data, {
       status: 200,
       headers: {
-        "Content-Type": MIME[ext] || "application/octet-stream",
+        "Content-Type": MIME[ext],
         "Cache-Control": "public, max-age=86400",
       },
     });

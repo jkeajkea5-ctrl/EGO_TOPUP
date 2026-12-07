@@ -14,5 +14,5 @@ export async function GET(req: NextRequest) {
     .sort({ createdAt: -1 })
     .limit(50)
     .toArray();
-  return NextResponse.json(txs.map((t) => serializeDoc(t as Record<string, unknown>)));
+  return NextResponse.json(txs.map((t) => serializeDoc(t as Record<string, unknown>)), { headers: { "Cache-Control": "private, no-store" } });
 }

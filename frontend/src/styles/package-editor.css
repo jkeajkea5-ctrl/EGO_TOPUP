@@ -1,18 +1,30 @@
-﻿.packageEditor {
+﻿dialog.packageEditor {
+  --ego-paper: #141925;
+  --ego-ink: #f4f6fa;
+  --ego-field: #202738;
+  --ego-muted: #b0bdd1;
+  --ego-outline: #394257;
+  --ego-gold-text: #ffce71;
+  --ego-gold-soft: #30271d;
+  --ego-gold-gradient: linear-gradient(135deg, #ffd57f, #efac42);
+  --editor-gutter: clamp(16px, 4vw, 24px);
   box-sizing: border-box;
-  width: min(550px, calc(100% - 24px));
+  width: min(590px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
-  padding: clamp(16px, 4vw, 26px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--ego-outline);
   border-radius: 22px;
-  color-scheme: light;
+  color-scheme: dark;
   background: var(--ego-paper);
   color: var(--ego-ink);
-  box-shadow: 0 25px 65px rgb(22 17 12 / 26%);
+  box-shadow: 0 25px 65px rgb(0 0 0 / 55%);
 }
 
 .packageEditor::backdrop {
-  background: rgb(15 17 26 / 60%);
+  background: rgb(5 8 14 / 76%);
   backdrop-filter: blur(3px);
 }
 
@@ -21,7 +33,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  padding: 14px var(--editor-gutter);
+  border-bottom: 1px solid var(--ego-outline);
+  background: #191f2d;
 }
 
 .packageEditorHeader h2 { margin: 0; font-size: 1.3rem; }
@@ -39,7 +53,8 @@
 }
 
 .packageEditorForm, .packageEditorForm label { display: grid; gap: 7px; }
-.packageEditorForm { gap: 13px; }
+.packageEditorForm { gap: 14px; padding: 18px var(--editor-gutter) 0; }
+.packageEditorStatus { margin: 0; padding: 22px; color: var(--ego-muted); }
 
 .packageEditorPreview, .packageEditorUpload {
   display: flex;
@@ -97,10 +112,10 @@
   min-width: 0;
   min-height: 41px;
   padding: 7px 9px;
-  border: 1px solid #d7c5a9;
+  border: 1px solid var(--ego-outline);
   border-radius: 9px;
   color: inherit;
-  background: #fff;
+  background: #0e1320;
   font: inherit;
   font-size: 1rem;
 }
@@ -108,10 +123,19 @@
 .packageEditorForm input[readonly] { background: var(--ego-field); color: var(--ego-muted); }
 .packageEditorForm small { font-weight: 500; color: var(--ego-muted); }
 .packageEditorForm .packageEditorActive { display: flex; align-items: center; gap: 7px; }
-.packageEditorActive input { accent-color: #9b5c12; width: 16px; height: 16px; }
-.packageEditorForm .packageEditorError { color: #a12332; margin: 0; }
+.packageEditorActive input { accent-color: var(--ego-gold-text); width: 16px; height: 16px; }
+.packageEditorForm .packageEditorError, .packageEditorStatus[role="alert"] { color: #ff9ca8; }
+.packageEditorForm .packageEditorError { margin: 0; }
+.packageEditorForm .packageEditorMargin { color: #88e4b1; }
 
-.packageEditorActions { padding-top: 12px; border-top: 1px solid var(--ego-outline); }
+.packageEditorActions {
+  position: sticky;
+  bottom: 0;
+  margin-inline: calc(-1 * var(--editor-gutter));
+  padding: 12px var(--editor-gutter);
+  border-top: 1px solid var(--ego-outline);
+  background: var(--ego-paper);
+}
 .packageEditorActions button {
   min-height: 42px;
   border: 1px solid var(--ego-outline);
@@ -123,10 +147,11 @@
   cursor: pointer;
 }
 
-.packageEditorActions button[type="submit"] { background: var(--ego-gold-gradient); }
+.packageEditorActions button[type="submit"] { color: #211609; background: var(--ego-gold-gradient); }
+.packageEditorActions button:not(:disabled):hover, .packageEditorClose:not(:disabled):hover { filter: brightness(1.12); }
 .packageEditor button:disabled { opacity: .55; cursor: wait; }
 .packageEditor :is(button, input, select):focus-visible { outline: 2px solid var(--ego-gold-text); outline-offset: 2px; }
 
-@media (max-width: 360px) {
+@media (max-width: 440px) {
   .packageEditorRow { grid-template-columns: 1fr; }
 }

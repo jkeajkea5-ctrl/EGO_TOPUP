@@ -1,11 +1,13 @@
 import crypto from "node:crypto";
 import { getCached, setCached } from "./cache";
+import { appendTransactionLog, auditHash, TransactionLogUnavailableError } from "./transaction-log";
 
 const ORIGIN = "https://api.g2bulk.com/v1";
 const GAME_CODES: Record<string, string> = {
   "mobile-legends": "mlbb",
   "pubg-mobile": "pubgm",
   "honor-of-kings": "hok",
+  "blood-strike": "bloodstrike",
   "magic-chess-go-go": "magic_chess_gogo",
   "8-ball-pool": "8_ball_pool",
   telegram: "Telegram",
@@ -46,9 +48,15 @@ async function request<T>(path: string, init: RequestInit = {}, authenticated = 
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
+  const method = (init.method || "GET").toUpperCase();
+  const requestHash = auditHash(`${method}\n${path}\n${typeof init.body === "string" ? init.body : ""}`);
+  const startedAt = Date.now();
   try {
-    const response = await fetch(`${ORIGIN}${path}`, { ...init, headers, signal: controller.signal, cache: "no-store" });
+    const response = await fetch(`${ORIGIN}${path}`, { ...init, headers, signal: controller.signal, cache: "no-store", redirect: "follow" });
     const raw = await response.text();
+    await appendTransactionLog({ kind: "supplier_api", provider: "g2bulk", action: `${method} ${path}`,
+      outcome: response.ok ? "response" : "http_error", httpStatus: response.status, requestHash,
+      responseHash: auditHash(raw), metadata: { durationMs: Date.now() - startedAt } }).catch(() => undefined);
     let data: unknown = {};
     try { data = raw ? JSON.parse(raw) : {}; } catch { throw new G2BulkError("G2Bulk returned an invalid response", response.status); }
     const result = data as Record<string, unknown>;
@@ -65,9 +73,37 @@ async function request<T>(path: string, init: RequestInit = {}, authenticated = 
     return data as T;
   } catch (error) {
     if (error instanceof G2BulkError) throw error;
+    if (error instanceof TransactionLogUnavailableError) throw error;
+    await appendTransactionLog({ kind: "supplier_api", provider: "g2bulk", action: `${method} ${path}`,
+      outcome: "network_error", requestHash, metadata: { durationMs: Date.now() - startedAt } }).catch(() => undefined);
     throw new G2BulkError("G2Bulk is temporarily unavailable");
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export async function getG2BulkBalance() {
+  const cached = getCached<{ connected: true; availableUsd: number; currency: string }>("g2bulk:balance");
+  if (cached) return cached;
+  if (!apiKey()) return { connected: false, reason: "not_configured" };
+  try {
+    const account = await request<{ success?: boolean; balance?: number | string }>("/getMe", {}, true);
+    const value = account?.balance;
+    const availableUsd = typeof value === "number" || (typeof value === "string" && value.trim())
+      ? Number(value)
+      : NaN;
+    if (account?.success !== true || !Number.isFinite(availableUsd) || availableUsd < 0) {
+      return { connected: false, reason: "invalid_response" };
+    }
+    const result = { connected: true as const, availableUsd, currency: "USD" };
+    setCached("g2bulk:balance", result, 15_000);
+    return result;
+  } catch (error) {
+    if (error instanceof TransactionLogUnavailableError) return { connected: false, reason: "audit_unavailable" };
+    const status = error instanceof G2BulkError ? error.statusCode : undefined;
+    const reason = status === 401 ? "invalid_credentials" : status === 403 ? "access_denied" :
+      status === 429 ? "rate_limited" : "unavailable";
+    return { connected: false, reason };
   }
 }
 
@@ -134,6 +170,17 @@ export function newG2BulkIdempotencyKey(): string {
   return crypto.randomUUID();
 }
 
+export function g2bulkCallbackUrl(): string | undefined {
+  if (!process.env.G2BULK_CALLBACK_SECRET?.trim()) return undefined;
+  try {
+    const url = new URL(process.env.G2BULK_CALLBACK_URL ?? "");
+    if (url.protocol === "https:" && !url.username && !url.password && !url.hash &&
+        url.pathname === "/api/webhooks/g2bulk") return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function createG2BulkGameOrder(input: {
   code: string;
   catalogueName: string;
@@ -141,6 +188,7 @@ export async function createG2BulkGameOrder(input: {
   zoneId?: string;
   remark: string;
   idempotencyKey: string;
+  callbackUrl?: string;
 }): Promise<G2BulkGameOrder> {
   const result = await request<{ success?: boolean; order?: G2BulkGameOrder }>(
     `/games/${encodeURIComponent(input.code)}/order`,
@@ -152,6 +200,7 @@ export async function createG2BulkGameOrder(input: {
         player_id: input.userId,
         ...(input.zoneId ? { server_id: input.zoneId } : {}),
         remark: input.remark,
+        ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
       }),
     },
     true,

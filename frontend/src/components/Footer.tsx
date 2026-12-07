@@ -23,10 +23,11 @@ export function Footer({ telegramUrl }: { telegramUrl?: string }) {
         target="_blank"
         rel="noreferrer"
         className="vigoFloatingSupport"
-        aria-label="Telegram Support"
+        aria-label="ត្រូវការជំនួយ?"
         title="24/7 Telegram Support"
       >
         <img src="/branding/ego-logo.png" alt="EGO TOPUP Support" />
+        <span className="vigoFloatingSupportLabel">ត្រូវការជំនួយ?</span>
       </a>
     </>
   );
